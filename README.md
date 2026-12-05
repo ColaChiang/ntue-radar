@@ -24,5 +24,8 @@ frontend/assets/crest.webp：使用者提供的校徽縮圖。
 docs/backend.md：Supabase、Vercel 與 Render 部署說明。
 render.yaml：部署設定範本，公開寫入預設關閉。
 
+## 資料庫更新
+既有 Supabase 專案請執行 `migrations/001_casual_comments.sql`，開放不關聯課程的輕鬆留言。推薦課程回覆仍同步收錄為心得。
+
 ## 正式上線之前
 雲端初始為唯讀。測試匿名投稿時，在 Vercel Production 環境設定 ENABLE_WRITES=1 並重新部署。投稿、請益及留言預設立即公開；不要求登入。可設 REQUIRE_MODERATION=1 改為先審核，或 ENABLE_WRITES=0 停止新投稿（均須重新部署）。目前尚未提供限流、檢舉、使用者編輯刪除及管理後台；公開推廣前應補齊適當防護、資料備份及內容移除流程。確認校徽與社團名稱授權。本專案不是校方官方服務。

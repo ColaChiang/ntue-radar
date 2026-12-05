@@ -9,4 +9,4 @@ export async function request(path, body) {
   }
   return response.json();
 }
-export const api = {state:()=>request('state'),review:body=>request('reviews',body),question:body=>request('questions',body),reply:(id,body)=>request('questions/'+encodeURIComponent(id)+'/replies',body)};
+export const api = {state:()=>request('state'),review:body=>request('reviews',body),question:body=>request('questions',body),reply:(id,body)=>request('questions/'+encodeURIComponent(id)+'/replies',body),comment:(id,body)=>request('questions/'+encodeURIComponent(id)+'/comments',body)};

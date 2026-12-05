@@ -54,14 +54,15 @@ questions = Table("questions", metadata,
     Column("status", String(16), nullable=False, default="pending"))
 reviews = Table("reviews", metadata,
     Column("id", String(32), primary_key=True),
-    Column("course_id", String(32), ForeignKey("courses.id"), nullable=False, index=True),
+    Column("course_id", String(32), ForeignKey("courses.id"), nullable=True, index=True),
     Column("question_id", String(32), ForeignKey("questions.id"), index=True),
     Column("year", String(160)), Column("content", Text),
     Column("cool", Integer), Column("sweet", Integer),
     Column("grade", String(10)), Column("source_url", String(2048)),
     Column("created_at", String(40), nullable=False),
     Column("status", String(16), nullable=False, default="pending"),
-    CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"))
+    CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"),
+    CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
@@ -96,6 +97,22 @@ class Question(BaseModel):
     def title_valid(cls, v):
         if not v.strip(): raise ValueError("標題不得空白")
         return v.strip()
+
+class CasualComment(BaseModel):
+    content: Annotated[str, Field(min_length=1, max_length=10000)]
+    source_url: Annotated[str | None, Field(max_length=2048)] = None
+    @field_validator("content")
+    @classmethod
+    def content_valid(cls, v):
+        if not v.strip():
+            raise ValueError("留言不得空白")
+        return v
+    @field_validator("source_url")
+    @classmethod
+    def source_valid(cls, v):
+        if v and (urlsplit(v).scheme not in ("https", "http") or not urlsplit(v).hostname):
+            raise ValueError("請提供 HTTP 或 HTTPS 網址")
+        return v
 
 class Review(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=160)]
@@ -138,9 +155,11 @@ def state():
         rs = [dict(r) for r in conn.execute(select(reviews).where(reviews.c.status=="published").order_by(reviews.c.created_at.desc())).mappings()]
         qids = {q["id"] for q in qs}
         rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
+        comments = [r for r in rs if r["course_id"] is None]
+        rs = [r for r in rs if r["course_id"] is not None]
         ids = {r["course_id"] for r in rs}
         cs = [dict(r) for r in conn.execute(select(courses).where(courses.c.id.in_(ids)).order_by(courses.c.name)).mappings()]
-    return {"courses":cs,"questions":qs,"reviews":rs}
+    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments}
 
 @app.post("/api/questions",status_code=201)
 def question(body: Question, request: Request):
@@ -170,6 +189,31 @@ def review(body: Review,request: Request):
 def reply(qid:str,body:Review,request:Request):
     write_guard(request)
     return save_review(body,qid)
+
+@app.post("/api/questions/{qid}/comments", status_code=201)
+def casual_comment(qid: str, body: CasualComment, request: Request):
+    write_guard(request)
+    rid, visibility = uid(), status()
+    try:
+        with engine.begin() as conn:
+            if not conn.execute(select(questions.c.id).where(
+                (questions.c.id == qid) & (questions.c.status == "published")
+            )).scalar_one_or_none():
+                raise HTTPException(404, "找不到請益貼文。")
+            conn.execute(insert(reviews).values(
+                id=rid, course_id=None, question_id=qid, content=body.content,
+                source_url=body.source_url, created_at=now(), status=visibility))
+    except IntegrityError as exc:
+        # Existing deployments must apply the additive SQL migration once.
+        orig = exc.orig
+        diag = getattr(orig, "diag", None)
+        if (getattr(orig, "sqlstate", None) == "23502"
+                and getattr(diag, "column_name", None) == "course_id") or (
+                    engine.dialect.name == "sqlite" and "reviews.course_id" in str(orig)
+                ):
+            raise HTTPException(503, "輕鬆留言尚未啟用，請管理員先執行資料庫更新。") from exc
+        raise
+    return {"id": rid, "status": visibility}
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
