@@ -259,3 +259,8 @@ header .btn.primary{box-shadow:0 2px 4px #2422391f}
 header .btn.primary:hover{background:#39364f}
 header .btn.ask-btn{border-color:#ead99b;box-shadow:none}
 header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
+
+/* The course/teacher association follows the reply content, rather than resembling an author byline. */
+.answer-related{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}
+.answer-related .answer-course{margin:0;max-width:100%;overflow-wrap:anywhere}
+.answer-list.is-collapsed .answer-teaser .answer-related{display:none}
