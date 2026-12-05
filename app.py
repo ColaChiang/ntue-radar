@@ -1,0 +1,161 @@
+"""Local SQLite or hosted Supabase PostgreSQL. No seed data."""
+import os
+from pathlib import Path
+from uuid import uuid4
+from datetime import datetime, timezone
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event
+from sqlalchemy.exc import IntegrityError
+
+ROOT = Path(__file__).resolve().parent
+url = os.getenv("DATABASE_URL", "sqlite:///" + str(ROOT / "radar.sqlite3"))
+if url.startswith("postgres://"):
+    url = url.replace("postgres://", "postgresql+psycopg://", 1)
+elif url.startswith("postgresql://"):
+    url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(url, pool_pre_ping=True)
+if engine.dialect.name == "sqlite":
+    @event.listens_for(engine, "connect")
+    def sqlite_fk(conn, record):
+        conn.execute("PRAGMA foreign_keys=ON")
+
+metadata = MetaData()
+courses = Table("courses", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("name", String(160), nullable=False),
+    Column("teacher", String(160), nullable=False, default=""),
+    UniqueConstraint("name", "teacher"))
+questions = Table("questions", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("title", String(160), nullable=False),
+    Column("content", Text),
+    Column("created_at", String(40), nullable=False),
+    Column("status", String(16), nullable=False, default="pending"))
+reviews = Table("reviews", metadata,
+    Column("id", String(32), primary_key=True),
+    Column("course_id", String(32), ForeignKey("courses.id"), nullable=False, index=True),
+    Column("question_id", String(32), ForeignKey("questions.id"), index=True),
+    Column("year", String(160)), Column("content", Text),
+    Column("cool", Integer), Column("sweet", Integer),
+    Column("grade", String(10)), Column("source_url", String(2048)),
+    Column("created_at", String(40), nullable=False),
+    Column("status", String(16), nullable=False, default="pending"),
+    CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"))
+app = FastAPI(title="NTUE Radar")
+def init():
+    metadata.create_all(engine)
+@app.on_event("startup")
+def startup():
+    init()
+
+def uid(): return uuid4().hex
+def now(): return datetime.now(timezone.utc).isoformat()
+def write_guard(request: Request):
+    hosted = engine.dialect.name != "sqlite" or bool(os.getenv("RENDER")) or bool(os.getenv("DATABASE_URL"))
+    enabled = os.getenv("ENABLE_WRITES", "0" if hosted else "1") == "1"
+    if not enabled:
+        raise HTTPException(403, "目前尚未開放投稿。")
+    # Browser cross-origin write protection; not a replacement for authentication.
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "來源不符。")
+def status():
+    return "pending" if os.getenv("DATABASE_URL") or os.getenv("RENDER") else "published"
+
+class Question(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=160)]
+    content: Annotated[str | None, Field(max_length=10000)] = None
+    @field_validator("title")
+    @classmethod
+    def title_valid(cls, v):
+        if not v.strip(): raise ValueError("標題不得空白")
+        return v.strip()
+
+class Review(BaseModel):
+    name: Annotated[str, Field(min_length=1, max_length=160)]
+    teacher: Annotated[str | None, Field(max_length=160)] = None
+    year: Annotated[str | None, Field(max_length=160)] = None
+    content: Annotated[str | None, Field(max_length=10000)] = None
+    cool: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
+    sweet: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
+    grade: Literal["0–59","60–69","70–79","80–84","85–89","90–95","96–100"] | None = None
+    source_url: Annotated[str | None, Field(max_length=2048)] = None
+    @field_validator("name")
+    @classmethod
+    def name_valid(cls, v):
+        if not v.strip(): raise ValueError("課程名稱不得空白")
+        return v.strip()
+    @field_validator("source_url")
+    @classmethod
+    def url_valid(cls, v):
+        if v and (urlsplit(v).scheme not in ("https","http") or not urlsplit(v).hostname):
+            raise ValueError("請提供 HTTP 或 HTTPS 網址")
+        return v
+
+def get_course(conn, name, teacher):
+    teacher = (teacher or "").strip()
+    where = (courses.c.name == name) & (courses.c.teacher == teacher)
+    existing = conn.execute(select(courses.c.id).where(where)).scalar_one_or_none()
+    if existing: return existing
+    cid = uid()
+    try:
+        with conn.begin_nested():
+            conn.execute(insert(courses).values(id=cid,name=name,teacher=teacher))
+    except IntegrityError:
+        return conn.execute(select(courses.c.id).where(where)).scalar_one()
+    return cid
+
+@app.get("/api/state")
+def state():
+    with engine.connect() as conn:
+        qs = [dict(r) for r in conn.execute(select(questions).where(questions.c.status=="published").order_by(questions.c.created_at.desc())).mappings()]
+        rs = [dict(r) for r in conn.execute(select(reviews).where(reviews.c.status=="published").order_by(reviews.c.created_at.desc())).mappings()]
+        qids = {q["id"] for q in qs}
+        rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
+        ids = {r["course_id"] for r in rs}
+        cs = [dict(r) for r in conn.execute(select(courses).where(courses.c.id.in_(ids)).order_by(courses.c.name)).mappings()]
+    return {"courses":cs,"questions":qs,"reviews":rs}
+
+@app.post("/api/questions",status_code=201)
+def question(body: Question, request: Request):
+    write_guard(request)
+    qid = uid()
+    with engine.begin() as conn:
+        conn.execute(insert(questions).values(id=qid,**body.model_dump(),created_at=now(),status=status()))
+    return {"id":qid,"status":status()}
+
+def save_review(body, qid=None):
+    if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.grade))):
+        raise HTTPException(422,"請填寫心得或修課資訊；留言必須包含文字。")
+    with engine.begin() as conn:
+        if qid and not conn.execute(select(questions.c.id).where((questions.c.id==qid)&(questions.c.status=="published"))).scalar_one_or_none():
+            raise HTTPException(404,"找不到請益貼文。")
+        cid=get_course(conn,body.name,body.teacher)
+        rid=uid()
+        conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**body.model_dump(exclude={"name","teacher"})))
+    return {"id":rid,"course_id":cid,"status":status()}
+
+@app.post("/api/reviews",status_code=201)
+def review(body: Review,request: Request):
+    write_guard(request)
+    return save_review(body)
+
+@app.post("/api/questions/{qid}/replies",status_code=201)
+def reply(qid:str,body:Review,request:Request):
+    write_guard(request)
+    return save_review(body,qid)
+
+@app.get("/")
+def home(): return FileResponse(ROOT/"index.html")
+@app.get("/style.css")
+def css(): return FileResponse(ROOT/"style.css",media_type="text/css")
+@app.get("/app.js")
+def js(): return FileResponse(ROOT/"app.js",media_type="text/javascript")
+@app.get("/api.js")
+def api_js(): return FileResponse(ROOT/"api.js",media_type="text/javascript")
+@app.get("/assets/crest.webp")
+def crest(): return FileResponse(ROOT/"assets"/"crest.webp",media_type="image/webp")
