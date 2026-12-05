@@ -130,3 +130,24 @@ def register_review_edit_routes(app, engine, reviews, review_model, get_course, 
             conn.execute(update(reviews).where(reviews.c.id == rid).values(**values))
         response.headers["Cache-Control"] = "no-store"
         return {"id": rid, "course_id": values["course_id"], "status": target["status"]}
+
+
+def register_question_edit_routes(app, engine, questions, question_model, write_guard):
+    @app.patch("/api/questions/{qid}")
+    def edit_question(qid: str, body: question_model, request: Request, response: Response):
+        if not reply_edits_enabled():
+            raise HTTPException(403, "請益編輯功能已關閉。")
+        write_guard(request)
+        with engine.begin() as conn:
+            target = conn.execute(
+                select(questions.c.id, questions.c.status)
+                .where(questions.c.id == qid, questions.c.status == "published")
+                .with_for_update()
+            ).mappings().one_or_none()
+            if target is None:
+                raise HTTPException(404, "找不到這篇公開請益。")
+            # Preserve original identity, date, visibility, and all linked reviews.
+            conn.execute(update(questions).where(questions.c.id == qid).values(
+                title=body.title, content=body.content))
+        response.headers["Cache-Control"] = "no-store"
+        return {"id": qid, "status": target["status"]}

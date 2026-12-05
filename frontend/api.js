@@ -20,6 +20,7 @@ export const api={
   question:body=>request('questions',body),
   reply:(id,body)=>request('questions/'+encodeURIComponent(id)+'/replies',body),
   comment:(id,body)=>request('questions/'+encodeURIComponent(id)+'/comments',body),
+  editQuestion:(qid,body)=>request('questions/'+encodeURIComponent(qid),body,{method:'PATCH'}),
   editReview:(rid,body)=>request('reviews/'+encodeURIComponent(rid),body,{method:'PATCH'}),
   editReply:(qid,rid,body)=>request('questions/'+encodeURIComponent(qid)+'/replies/'+encodeURIComponent(rid),body,{method:'PATCH'})
 };

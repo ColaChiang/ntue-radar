@@ -130,3 +130,6 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
 
 /* The edit action is a sibling of details, not nested in its summary. */
 .full-review.editable-review{position:relative}.editable-review>.review-edit-btn{position:absolute;top:14px;right:51px;z-index:1}.editable-review .review-disclosure>summary .review-meta{padding-right:91px}.review-detail-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.review-detail-meta .review-meta{flex:1;margin-bottom:0}.review-detail-meta>.review-edit-btn{margin-top:8px}@media(max-width:760px){.editable-review>.review-edit-btn{top:12px;right:45px}.editable-review .review-disclosure>summary .review-meta{padding-right:84px}}
+
+/* Temporary question edit actions stay separate from the open/post controls. */
+.question-card-foot>.question-edit-btn,.question-post .question-meta>.question-edit-btn{margin-left:auto;flex-shrink:0;white-space:nowrap}.question-card-foot>.question-edit-btn{margin-right:-5px}.question-post .question-meta>.question-edit-btn{font-size:13px}
