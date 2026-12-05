@@ -133,3 +133,114 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
 
 /* Temporary question edit actions stay separate from the open/post controls. */
 .question-card-foot>.question-edit-btn,.question-post .question-meta>.question-edit-btn{margin-left:auto;flex-shrink:0;white-space:nowrap}.question-card-foot>.question-edit-btn{margin-right:-5px}.question-post .question-meta>.question-edit-btn{font-size:13px}
+
+/* Desktop-only typography: retain the existing phone layout and enlarge every text tier.
+   Keep the original stylesheet untouched at widths of 760px and below. */
+@media(min-width:761px){
+  .pill,
+  .optional,
+  .ac-option small,
+  .reply-kind,
+  .rating button.clear-rating{font-size:13px}
+  .btn.small,
+  .smalltext,
+  .search .clear,
+  .card-foot,
+  .teacher-links span:last-child,
+  .source,
+  .source button,.textlink,
+  .question-meta,
+  .footer,
+  .rating .clear-rating,
+  .formhint,
+  .review-open .read-more,
+  .read-notice,
+  .feed-row .feed-meta,
+  .results,
+  .card .teacher,
+  .card-foot b,
+  .review-meta,
+  .note,
+  .review-disclosure .metric,
+  .review-toggle,
+  .review-body .read-notice,
+  .review-body-footer .collapse-review,
+  .ac-hint,
+  .reply-types small,
+  .stars,
+  .metrics .metric,.review-disclosure .metric,
+  .metrics .metric b,
+  .review-disclosure .metric .stars,
+  .feed-read-comments,
+  .reply-edit-btn,
+  .add-teacher-btn{font-size:14px}
+  .stats,
+  .seg button,
+  .teacher-links button,
+  .back,
+  .metrics,
+  .question-item p,
+  .side-info p,
+  .info-line,
+  .form-field label,
+  .error,
+  .checkbox,
+  .review-full .source,
+  .related-review .snippet,
+  .full-review .source,
+  .filters select,
+  .card .excerpt,
+  .feed-toolbar .smalltext,
+  .optional-course summary,
+  .ac-teacher-suffix,
+  .thread-comment-btn,
+  .thread-more-btn,
+  .teacher-tag,
+  .question-post .question-meta>.question-edit-btn{font-size:15px}
+  .review-open .review-content,
+  body,
+  .nav button,
+  .search input,
+  .feed-row .feed-snippet,
+  .detail-head .meta,
+  .context-link,
+  .review-disclosure .metric .moons,
+  .reply-types b{font-size:17px}
+  h3,
+  .review-content,.textbody,
+  .moons,
+  .full-review .review-content,.textbody,
+  .review-preview,
+  .metrics .recommendation-metric .moons,.review-disclosure .metric.recommendation-metric .moons{font-size:18px}
+  .review-full .review-content,
+  .card h3{font-size:19px}
+  .teacher-card h3,
+  .empty h3,
+  .answer-form h3{font-size:20px}
+  .mark,
+  h2,
+  .ac-toggle,
+  .star-rating button[data-value]:not(.clear-rating){font-size:21px}
+  .brand,
+  .feed-row h3{font-size:22px}
+  .close,
+  .moon-rating button[data-value]:not(.clear-rating){font-size:23px}
+  .question-title,
+  .stats strong{font-size:24px}
+  .rating button{font-size:27px}
+  .discussion-thread .question-title{font-size:30px}
+  h1{font-size:34px}
+  .recommendation-field label{font-size:inherit}
+  .card{min-height:174px}
+  .card .excerpt{min-height:50px}
+  .editable-review .review-disclosure>summary .review-meta{padding-right:105px;min-height:28px}
+  .ac-teacher-control .ac-input{padding-right:86px}
+  .card-arrow{flex-shrink:0}
+  .teacher-links button{min-width:0;overflow-wrap:anywhere}
+}
+/* Prevent the larger desktop labels from crowding the one-line header near its breakpoint. */
+@media(min-width:1051px) and (max-width:1140px){
+  .header{gap:12px}
+  .nav button{padding-inline:10px}
+  .header .btn{padding-inline:11px}
+}
