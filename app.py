@@ -84,7 +84,9 @@ def write_guard(request: Request):
     if origin and urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403, "來源不符。")
 def status():
-    return "pending" if VERCEL or os.getenv("DATABASE_URL") or os.getenv("RENDER") else "published"
+    # Anonymous submissions publish immediately when writes are enabled.
+    # Set REQUIRE_MODERATION=1 to restore review-before-publish mode.
+    return "pending" if os.getenv("REQUIRE_MODERATION", "0") == "1" else "published"
 
 class Question(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=160)]
