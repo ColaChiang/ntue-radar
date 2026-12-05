@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Int
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
+from admin_edit import register_admin_routes
 
 ROOT = Path(__file__).resolve().parent
 VERCEL = os.getenv("VERCEL") == "1"
@@ -228,6 +229,8 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
             raise HTTPException(503, "輕鬆留言尚未啟用，請管理員先執行資料庫更新。") from exc
         raise
     return {"id": rid, "status": visibility}
+
+register_admin_routes(app, engine, questions, reviews, get_course, has_recommendation)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
