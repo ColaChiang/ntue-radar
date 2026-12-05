@@ -1,3 +1,7 @@
+export function teacherDisplay(value) {
+  const name=String(value??'').trim();
+  return !name||name==='未提供教師'||name.endsWith('老師')?name:name+'老師';
+}
 export function createCourseAutocomplete(getCourses) {
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm = v => String(v ?? '').normalize('NFKC').trim().toLowerCase();
@@ -5,8 +9,8 @@ export function createCourseAutocomplete(getCourses) {
     const q = norm(typed), otherKey = key === 'name' ? 'teacher' : 'name', otherValue = norm(other), values = new Map();
     for (const c of getCourses() || []) {
       const value = String(c[key] ?? '').trim(), k = norm(value);
-      if (!k || !k.includes(q)) continue;
-      const related = !!otherValue && norm(c[otherKey]) === otherValue;
+      if (!k || !(k.includes(q) || (key==='teacher' && norm(teacherDisplay(value)).includes(q)))) continue;
+      const related = !!otherValue && (otherKey==='teacher' ? norm(teacherDisplay(c[otherKey]))===norm(teacherDisplay(other)) : norm(c[otherKey])===otherValue);
       if (values.has(k)) values.get(k).related ||= related;
       else values.set(k, {value, related});
     }
@@ -14,7 +18,7 @@ export function createCourseAutocomplete(getCourses) {
   };
   const field = (key,label,value,required,prefix) => {
     const id = prefix + (key === 'name' ? 'course-name' : 'course-teacher'), listId = id + '-options';
-    return `<div class="form-field"><label for="${id}">${label} ${required?'*':'<span class="optional">選填</span>'}</label><div class="ac-wrap"><div class="ac-control"><input class="field ac-input" id="${id}" name="${key}" value="${esc(value)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${listId}" autocomplete="off" data-ac-key="${key}" ${required?'required':''} maxlength="160" placeholder="${key==='name'?'輸入或選擇課程名稱':'輸入或選擇教師姓名'}"><button type="button" class="ac-toggle" data-ac-toggle aria-label="顯示全部${label}" tabindex="-1">▾</button></div><div class="ac-popup" hidden><div class="ac-options" id="${listId}" role="listbox" aria-label="${label}建議"></div><div class="ac-hint" aria-live="polite"></div></div></div></div>`;
+    return `<div class="form-field"><label for="${id}">${label} ${required?'*':'<span class="optional">選填</span>'}</label><div class="ac-wrap"><div class="ac-control ${key==='teacher'?'ac-teacher-control':''}"><input class="field ac-input" id="${id}" name="${key}" value="${esc(value)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${listId}" autocomplete="off" data-ac-key="${key}" ${required?'required':''} maxlength="160" placeholder="${key==='name'?'輸入或選擇課程名稱':'輸入或選擇教師姓名'}">${key==='teacher'?`<span class="ac-teacher-suffix" aria-hidden="true" ${String(value??'').trim().endsWith('老師')?'hidden':''}>老師</span>`:''}<button type="button" class="ac-toggle" data-ac-toggle aria-label="顯示全部${label}" tabindex="-1">▾</button></div><div class="ac-popup" hidden><div class="ac-options" id="${listId}" role="listbox" aria-label="${label}建議"></div><div class="ac-hint" aria-live="polite"></div></div></div></div>`;
   };
   const courseFields = (c,required=true,_locked=false,prefix='') => `<div class="fields ac-fields">${field('name','課程名稱',c?.name,required,prefix)}${field('teacher','授課教師',c?.teacher,false,prefix)}</div>`;
   function close(wrap) {
@@ -26,8 +30,14 @@ export function createCourseAutocomplete(getCourses) {
     wrap.querySelectorAll('[role=option]').forEach(o => o.setAttribute('aria-selected','false'));
   }
   function closeOthers(keep) { document.querySelectorAll('.ac-wrap').forEach(w => { if (w !== keep) close(w); }); }
+  function syncTeacherSuffix(input) {
+    if (input?.dataset.acKey!=='teacher') return;
+    const suffix=input.closest('.ac-wrap').querySelector('.ac-teacher-suffix');
+    if(suffix)suffix.hidden=input.value.trim().endsWith('老師');
+  }
   function show(input,all=false) {
     if (!input?.matches('[data-ac-key]')) return;
+    syncTeacherSuffix(input);
     const wrap=input.closest('.ac-wrap'), popup=wrap.querySelector('.ac-popup'), list=wrap.querySelector('.ac-options'), hint=wrap.querySelector('.ac-hint');
     closeOthers(wrap);
     const key=input.dataset.acKey, other=input.form?.elements.namedItem(key==='name'?'teacher':'name')?.value || '';
@@ -36,14 +46,14 @@ export function createCourseAutocomplete(getCourses) {
     for (const [i,c] of matches.slice(0,50).entries()) {
       const option=document.createElement('button'); option.type='button'; option.tabIndex=-1; option.id=list.id+'-'+i; option.className='ac-option'; option.dataset.acValue=c.value;
       option.setAttribute('role','option'); option.setAttribute('aria-selected','false');
-      const label=document.createElement('span'); label.textContent=c.value; option.append(label);
+      const label=document.createElement('span'); label.textContent=key==='teacher'?teacherDisplay(c.value):c.value; option.append(label);
       if(c.related){const tag=document.createElement('small');tag.textContent=key==='name'?'該教師曾授課':'該課程授課教師';option.append(tag)}
       list.append(option);
     }
     hint.textContent=total===0?'尚無既有資料，可直接輸入新資料。':matches.length===0?`已有 ${total} 筆資料，沒有符合項目，可直接輸入。`:`${matches.length} / ${total} 筆${matches.length>50?'（顯示前 50 筆）':''} · 可點選或自行輸入`;
     popup.hidden=false; input.setAttribute('aria-expanded','true'); input.removeAttribute('aria-activedescendant'); list.scrollTop=0;
   }
-  function pick(input,value){input.value=value;input.focus({preventScroll:true});close(input.closest('.ac-wrap'));input.dispatchEvent(new Event('change',{bubbles:true}));}
+  function pick(input,value){input.value=value;syncTeacherSuffix(input);input.focus({preventScroll:true});close(input.closest('.ac-wrap'));input.dispatchEvent(new Event('change',{bubbles:true}));}
   function bind(){
     document.addEventListener('focusin',e=>{if(e.target.matches('[data-ac-key]'))show(e.target)});
     document.addEventListener('input',e=>{if(e.target.matches('[data-ac-key]'))show(e.target)});
