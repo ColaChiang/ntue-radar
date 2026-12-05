@@ -1,5 +1,5 @@
 import {api} from './api.js?v=edit1';
-import {createCourseAutocomplete,teacherDisplay} from './autocomplete.js?v=teacher4';
+import {createCourseAutocomplete,teacherDisplay} from './autocomplete.js?v=teacher5';
 'use strict';
 const $=id=>document.getElementById(id), root=$('main');
 const grades=['0–59','60–69','70–79','80–84','85–89','90–95','96–100'];
@@ -82,6 +82,9 @@ function addReplyTeacher(form){
     tags.insertAdjacentHTML('beforeend',teacherTag(t));
   }
   input.value='';error.textContent='';syncReplyFields(form);
+  const suffix=input.closest('.ac-wrap')?.querySelector('.ac-teacher-suffix');
+  if(suffix)suffix.hidden=false;
+  input.focus({preventScroll:true});
 }
 function syncReplyFields(form){
   const recommend=form.querySelector('[name=reply_type]:checked')?.value==='recommend',hasCourse=!!form.querySelector('[name=name]')?.value.trim();
@@ -105,9 +108,10 @@ function linkedReplyData(form,data){
   return result;
 }
 function answerForm(q,a=null){
-  const editing=!!a,prefix=editing?'e-':'a-',recommend=!!a?.course_id||linkedNames(a).length>0,c=courseById(a?.course_id);
+  const editing=!!a,prefix=editing?'e-':'a-',names=linkedNames(a),recommend=!!a?.course_id||names.length>0,c=courseById(a?.course_id);
+  const selection=c||(names.length?{name:'',teacher:names[names.length-1]}:null),tagNames=c?[]:names.slice(0,-1);
   const hidden=recommend?'':'hidden disabled',extrasHidden=recommend&&c?.name?'':'hidden disabled';
-  return `<form data-kind="${editing?'edit-answer':'answer'}" data-qid="${esc(q.id)}" ${editing?`data-rid="${esc(a.id)}"`:''}><div class="reply-types" role="group" aria-label="留言類型"><label><input type="radio" name="reply_type" value="casual" ${recommend?'':'checked'}><span><b>輕鬆留言</b><small>追問或自由討論</small></span></label><label><input type="radio" name="reply_type" value="recommend" ${recommend?'checked':''}><span><b>推薦課程／教師</b><small>同步收錄課程或教師心得</small></span></label></div><fieldset class="reply-fields" data-recommend-fields ${hidden}>${courseFields(c,false,false,prefix)}<div class="teacher-select-row"><div class="teacher-tags" data-teacher-tags>${linkedNames(a).map(teacherTag).join('')}</div><button type="button" class="btn add-teacher-btn" data-act="teacher-add">＋ 加入教師</button></div><div class="formhint">教師至少一位；課名不確定就留白，可複選多位教師。輸入姓名後可直接儲存，或按加入教師繼續選。</div></fieldset><div class="form-field" style="margin-top:14px"><label for="${prefix}answer-content">留言內容 *</label><textarea id="${prefix}answer-content" class="field" name="content" maxlength="10000" rows="5" required placeholder="${recommend?'分享你的修課經驗…':'想說什麼都可以…'}">${esc(a?.content)}</textarea></div><fieldset class="reply-fields" data-recommend-extras ${extrasHidden}><details class="optional-course" ${editing&&recommend?'open':''}><summary>補充修課資訊（選填）</summary>${reviewFields(prefix+'review-',false)}</details></fieldset><p class="formhint" data-reply-hint>${recommend?(c?.name?'有課名時只選對應的一位授課教師，心得同步收錄至該課程。':'課名留白可選多位教師，心得同步收錄至每位教師索引。'):'只顯示在本篇請益，不會新增課程。'}</p>${editing?'<div class="formhint">改為輕鬆留言時會移除課程／教師連結及修課評分；原始日期與來源保留。</div><div class="error" role="alert"></div><div class="form-actions"><button type="button" class="btn" data-act="close">取消</button><button type="submit" class="btn primary">儲存修改</button></div>':formTail('送出留言')}</form>`;
+  return `<form data-kind="${editing?'edit-answer':'answer'}" data-qid="${esc(q.id)}" ${editing?`data-rid="${esc(a.id)}"`:''}><div class="reply-types" role="group" aria-label="留言類型"><label><input type="radio" name="reply_type" value="casual" ${recommend?'':'checked'}><span><b>輕鬆留言</b><small>追問或自由討論</small></span></label><label><input type="radio" name="reply_type" value="recommend" ${recommend?'checked':''}><span><b>推薦課程／教師</b><small>同步收錄課程或教師心得</small></span></label></div><fieldset class="reply-fields" data-recommend-fields ${hidden}>${courseFields(selection,false,false,prefix)}<div class="teacher-select-row"><div class="teacher-tags" data-teacher-tags>${tagNames.map(teacherTag).join('')}</div><button type="button" class="btn add-teacher-btn" data-act="teacher-add">＋ 加入教師</button></div><div class="formhint">選一位教師可直接儲存；需要多位教師時，按「加入教師」後再選下一位。課名不確定可留白。</div></fieldset><div class="form-field" style="margin-top:14px"><label for="${prefix}answer-content">留言內容 *</label><textarea id="${prefix}answer-content" class="field" name="content" maxlength="10000" rows="5" required placeholder="${recommend?'分享你的修課經驗…':'想說什麼都可以…'}">${esc(a?.content)}</textarea></div><fieldset class="reply-fields" data-recommend-extras ${extrasHidden}><details class="optional-course" ${editing&&recommend?'open':''}><summary>補充修課資訊（選填）</summary>${reviewFields(prefix+'review-',false)}</details></fieldset><p class="formhint" data-reply-hint>${recommend?(c?.name?'有課名時只選對應的一位授課教師，心得同步收錄至該課程。':'課名留白可選多位教師，心得同步收錄至每位教師索引。'):'只顯示在本篇請益，不會新增課程。'}</p>${editing?'<div class="formhint">改為輕鬆留言時會移除課程／教師連結及修課評分；原始日期與來源保留。</div><div class="error" role="alert"></div><div class="form-actions"><button type="button" class="btn" data-act="close">取消</button><button type="submit" class="btn primary">儲存修改</button></div>':formTail('送出留言')}</form>`;
 }
 function openEditReply(id){
   if(db.reply_edit_enabled!==true||nav!=='question')return;
@@ -153,16 +157,6 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const form=replyFormFor(e.target);
   if(form&&e.target.name==='name')syncReplyFields(form);
-});
-document.addEventListener('ntue-ac-pick',e=>{
-  const form=replyFormFor(e.target);
-  if(form&&e.target.name==='teacher'&&!form.querySelector('[name=name]').value.trim())addReplyTeacher(form);
-});
-document.addEventListener('keydown',e=>{
-  const form=replyFormFor(e.target);
-  if(form&&e.target.name==='teacher'&&e.key==='Enter'&&!e.isComposing&&e.target.getAttribute('aria-expanded')!=='true'&&!form.querySelector('[name=name]').value.trim()){
-    e.preventDefault();addReplyTeacher(form);
-  }
 });
 document.addEventListener('submit',submit);document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;$('list').innerHTML=nav==='questions'?questionList():listing()}});document.addEventListener('change',e=>{if(e.target.id==='year'){year=e.target.value;$('list').innerHTML=listing()}if(e.target.id==='sort'){sort=e.target.value;$('list').innerHTML=listing()}});document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,x=b.dataset.id;if(act==='retry')load();else if(act==='nav')navigate(x);else if(act==='course')navigate('course',x);else if(act==='teacher')navigate('teacher',x);else if(act==='review')navigate('review',x);else if(act==='question')navigate('question',x);else if(act==='compose-reply'){navigate('question',x);setReplyComposer(true)}else if(act==='reply-toggle'){const composer=$('reply-composer');if(composer)setReplyComposer(composer.hidden)}else if(act==='toggle-replies')toggleReplies();else if(act==='edit-reply')openEditReply(x);else if(act==='teacher-add')addReplyTeacher(b.closest('form'));else if(act==='teacher-remove')b.remove();else if(act==='clear'){query='';$('search').value='';$('list').innerHTML=nav==='questions'?questionList():listing();$('search').focus()}else if(act==='post')openForm('review',x?courseById(x):null);else if(act==='ask')openForm('question',x?courseById(x):null);else if(act==='collapse-review'){const d=b.closest('details');if(d){d.open=false;const sum=d.querySelector('summary');sum.focus({preventScroll:true});const rect=sum.getBoundingClientRect();if(rect.top<80||rect.bottom>innerHeight)sum.scrollIntoView({block:'center',behavior:'instant'})}}else if(act==='close')$('modal').close();else if(act==='rating'){const form=b.closest('form'),key=b.dataset.key,v=b.dataset.value;form.querySelector(`[name=${key}]`).value=v;for(const m of form.querySelectorAll(`[data-act=rating][data-key=${key}]`)){if(!m.dataset.value)continue;const active=Number(m.dataset.value)<=Number(v);m.classList.toggle('filled',active);m.textContent=key==='recommendation'?(active?'🌕':'🌑'):(active?'★':'☆');m.setAttribute('aria-pressed',String(m.dataset.value===v))}}});
 

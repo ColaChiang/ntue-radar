@@ -53,7 +53,7 @@ export function createCourseAutocomplete(getCourses) {
     hint.textContent=total===0?'尚無既有資料，可直接輸入新資料。':matches.length===0?`已有 ${total} 筆資料，沒有符合項目，可直接輸入。`:`${matches.length} / ${total} 筆${matches.length>50?'（顯示前 50 筆）':''} · 可點選或自行輸入`;
     popup.hidden=false; input.setAttribute('aria-expanded','true'); input.removeAttribute('aria-activedescendant'); list.scrollTop=0;
   }
-  function pick(input,value){input.value=value;syncTeacherSuffix(input);input.focus({preventScroll:true});close(input.closest('.ac-wrap'));input.dispatchEvent(new Event('change',{bubbles:true}));input.dispatchEvent(new CustomEvent('ntue-ac-pick',{bubbles:true}));}
+  function pick(input,value){input.value=value;syncTeacherSuffix(input);input.focus({preventScroll:true});close(input.closest('.ac-wrap'));input.dispatchEvent(new Event('change',{bubbles:true}));}
   function bind(){
     document.addEventListener('focusin',e=>{if(e.target.matches('[data-ac-key]'))show(e.target)});
     document.addEventListener('input',e=>{if(e.target.matches('[data-ac-key]'))show(e.target)});
