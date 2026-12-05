@@ -92,3 +92,32 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
 .metrics .recommendation-metric .moons,.review-disclosure .metric.recommendation-metric .moons{font-size:15px;letter-spacing:0}
 .review-disclosure .metric .stars{font-size:12px}
 @media(max-width:760px){.moon-rating button[data-value]:not(.clear-rating){font-size:19px}.star-rating button[data-value]:not(.clear-rating){font-size:17px}.metrics .recommendation-metric .moons,.review-disclosure .metric.recommendation-metric .moons{font-size:14px}.metrics .metric,.review-disclosure .metric{font-size:11px}.metrics .metric b{font-size:11px}}
+
+/* Compact question footer, on-demand composer, and a three-comment preview. */
+.question-feed-card{cursor:default}
+.question-feed-card:active{transform:none}
+.feed-open{display:block;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;font:inherit}
+.question-feed-card .feed-open .feed-meta{border:0;margin:0;padding:0}
+.question-feed-card .feed-open:hover h3{color:var(--accent)}
+.feed-read-comments{border:0;padding:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}
+.question-card-foot,.question-post-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.question-post-foot{margin-top:16px;padding-top:11px;border-top:1px solid var(--line)}
+.thread-comment-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:7px;padding:6px 10px;background:transparent;color:var(--accent);font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap;min-height:34px;margin-left:auto}
+.thread-comment-btn:hover,.thread-comment-btn[aria-expanded=true]{background:var(--soft)}
+.thread-comment-btn svg{width:16px;height:16px;flex:none}
+.discussion-thread .question-post .answer-form{margin-top:10px;padding-top:15px!important}
+.answer-form[hidden],.answer-overflow[hidden]{display:none!important}
+.answer-list>.answer:not(:last-child),.answer-teaser .answer,.answer-overflow>.answer:not(:last-child){border-bottom:1px solid var(--line)}
+.answer-list .answer-teaser .answer{padding-bottom:18px}
+.answer-teaser{position:relative}
+.answer-list.is-collapsed .answer-teaser .answer{border-bottom:0}
+.answer-list.is-collapsed .answer-teaser .textbody{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.answer-list.is-collapsed .answer-teaser .source{display:none}
+.answer-list.is-collapsed .answer-teaser::after{content:"";position:absolute;left:0;right:0;bottom:0;height:clamp(24px,45%,62px);background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.68) 52%,#fff 100%);pointer-events:none}
+.answer-overflow>.answer:first-child{border-top:0}
+.thread-more-actions{display:flex;justify-content:center;padding:8px 0 0}
+.thread-more-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;cursor:pointer;padding:10px 14px;border-radius:8px;min-height:38px}
+.thread-more-btn:hover{background:var(--soft)}
+.thread-more-btn svg{width:15px;height:15px;transition:transform .16s ease}
+.thread-more-btn[aria-expanded=true] svg{transform:rotate(180deg)}
+@media(max-width:760px){.question-post-foot{margin-top:12px}.thread-comment-btn{padding:6px 9px}.discussion-thread .question-post .answer-form{padding-top:12px!important}.answer-list.is-collapsed .answer-teaser::after{height:42px}}
