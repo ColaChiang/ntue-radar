@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event
+from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
@@ -57,11 +57,12 @@ reviews = Table("reviews", metadata,
     Column("course_id", String(32), ForeignKey("courses.id"), nullable=True, index=True),
     Column("question_id", String(32), ForeignKey("questions.id"), index=True),
     Column("year", String(160)), Column("content", Text),
-    Column("cool", Integer), Column("sweet", Integer),
+    Column("cool", Integer), Column("sweet", Integer), Column("recommendation", Integer),
     Column("grade", String(10)), Column("source_url", String(2048)),
     Column("created_at", String(40), nullable=False),
     Column("status", String(16), nullable=False, default="pending"),
     CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"),
+    CheckConstraint("recommendation BETWEEN 1 AND 5", name="ck_reviews_recommendation"),
     CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"))
 app = FastAPI(title="NTUE Radar")
 def init():
@@ -121,6 +122,7 @@ class Review(BaseModel):
     content: Annotated[str | None, Field(max_length=10000)] = None
     cool: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
     sweet: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
+    recommendation: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
     grade: Literal["0–59","60–69","70–79","80–84","85–89","90–95","96–100"] | None = None
     source_url: Annotated[str | None, Field(max_length=2048)] = None
     @field_validator("name")
@@ -148,11 +150,18 @@ def get_course(conn, name, teacher):
         return conn.execute(select(courses.c.id).where(where)).scalar_one()
     return cid
 
+def has_recommendation(conn):
+    return any(c["name"] == "recommendation" for c in inspect(conn).get_columns("reviews"))
+
 @app.get("/api/state")
 def state():
     with engine.connect() as conn:
         qs = [dict(r) for r in conn.execute(select(questions).where(questions.c.status=="published").order_by(questions.c.created_at.desc())).mappings()]
-        rs = [dict(r) for r in conn.execute(select(reviews).where(reviews.c.status=="published").order_by(reviews.c.created_at.desc())).mappings()]
+        # Keep the public site readable while the additive migration is pending.
+        columns = list(reviews.c) if has_recommendation(conn) else [c for c in reviews.c if c.name != "recommendation"]
+        rs = [dict(r) for r in conn.execute(select(*columns).where(reviews.c.status=="published").order_by(reviews.c.created_at.desc())).mappings()]
+        for r in rs:
+            r.setdefault("recommendation", None)
         qids = {q["id"] for q in qs}
         rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
         comments = [r for r in rs if r["course_id"] is None]
@@ -170,14 +179,19 @@ def question(body: Question, request: Request):
     return {"id":qid,"status":status()}
 
 def save_review(body, qid=None):
-    if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.grade))):
+    if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.recommendation,body.grade))):
         raise HTTPException(422,"請填寫心得或修課資訊；留言必須包含文字。")
     with engine.begin() as conn:
         if qid and not conn.execute(select(questions.c.id).where((questions.c.id==qid)&(questions.c.status=="published"))).scalar_one_or_none():
             raise HTTPException(404,"找不到請益貼文。")
+        values = body.model_dump(exclude={"name","teacher"})
+        if body.recommendation is None:
+            values.pop("recommendation", None)
+        elif not has_recommendation(conn):
+            raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
         cid=get_course(conn,body.name,body.teacher)
         rid=uid()
-        conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**body.model_dump(exclude={"name","teacher"})))
+        conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**values))
     return {"id":rid,"course_id":cid,"status":status()}
 
 @app.post("/api/reviews",status_code=201)

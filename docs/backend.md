@@ -3,9 +3,10 @@
 ## 資料模型
 courses：課名與老師（組合唯一）。
 questions：請益標題、內文、時間、審核狀態。
-reviews：課程 ID、選填 question_id、學期、原文、涼度、甜度、成績區間、參考資料、審核狀態。
+reviews：課程 ID、選填 question_id、學期、原文、涼度、甜度、推薦程度（1–5 星）、成績區間、參考資料、審核狀態。
 推薦課程留言是帶 question_id 與 course_id 的 review，課程頁及請益頁查詢同一筆資料。輕鬆留言只有 question_id，course_id 為 NULL，不會新增課程或心得，也不參與評分統計。GET /api/state 將其分開回傳在 comments。無資料的評分保留 NULL。
 既有 Supabase 專案需先在 SQL Editor 執行 `migrations/001_casual_comments.sql`（只放寬 course_id 非空限制並加上資料完整性約束，保留所有資料；RLS 與權限不變）。SQLite 舊版資料庫亦需要遷移，空白本機資料庫可直接以新版建立。
+五星推薦程度需要另執行 `migrations/002_recommendation.sql`。此欄位選填，既有心得維持 NULL，不自動評分；資料庫尚未更新時，舊心得仍可讀取、未填星級的投稿仍可寫入。
 
 ## Supabase
 建立 PostgreSQL 專案，在 Connect 取得 Transaction pooler（port 6543）連線字串，設定在伺服器環境變數 DATABASE_URL（使用 psycopg driver，SSL require）。不要把密碼放在 JS、GitHub 或公開環境。本機 SQLite 啟動時建立三張空表；Supabase 須先透過 SQL Editor 建立資料表，雲端啟動不執行 DDL。SQLAlchemy 使用 NullPool，Psycopg 使用 prepare_threshold=None，以支援 Transaction pooler。後續結構變更應改用 Alembic migrations。
