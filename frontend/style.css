@@ -124,3 +124,6 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
 
 /* Temporary reply editing. */
 .reply-edit-btn{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:4px 7px;border-radius:6px;margin-left:auto;font-weight:650;min-height:28px}.reply-edit-btn:hover{background:var(--soft)}.reply-edit-btn[hidden]{display:none!important}.reply-edit-btn:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.reply-edit-btn{padding:5px 9px}}
+
+/* Optional course, multi-teacher chips and teacher-only reviews. */
+.teacher-select-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.teacher-tags,.answer-teacher-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.teacher-tags:empty{display:none}.teacher-tag{display:inline-flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere;border:1px solid #d8d0ef;background:var(--soft);color:var(--accent);border-radius:7px;font-size:13px;font-weight:600;padding:6px 8px;cursor:pointer}.teacher-tag:hover{border-color:var(--accent)}.add-teacher-btn{font-size:12px;padding:7px 10px}.answer-teacher-links{margin-top:8px}.answer-teacher-links .answer-course{margin:0}.teacher-course-panel{margin-top:16px}.teacher-tag:focus-visible{outline:2px solid var(--accent)}

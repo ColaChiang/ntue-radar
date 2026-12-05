@@ -1,4 +1,4 @@
-"""Temporary public reply editing. No changes to the database schema."""
+"""Temporary public reply editing, including teacher-only recommendations."""
 import os
 from typing import Annotated, Literal
 
@@ -13,6 +13,7 @@ class ReplyEdit(BaseModel):
     content: Annotated[str, Field(min_length=1, max_length=10000)]
     name: Annotated[str | None, Field(max_length=160)] = None
     teacher: Annotated[str | None, Field(max_length=160)] = None
+    teachers: Annotated[list[Annotated[str, Field(max_length=160)]] | None, Field(max_length=20)] = None
     year: Annotated[str | None, Field(max_length=160)] = None
     cool: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
     sweet: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
@@ -27,13 +28,28 @@ class ReplyEdit(BaseModel):
         return value
 
 
+def linked_teachers(teacher, teachers, course_name):
+    names = []
+    for value in (teachers if teachers is not None else [teacher]):
+        name = (value or "").strip()
+        if name.endswith("老師"):
+            name = name[:-2].strip()
+        if name and name != "未提供教師" and name not in names:
+            names.append(name)
+    if not names:
+        raise HTTPException(422, "請至少填寫一位授課教師。")
+    if course_name and len(names) != 1:
+        raise HTTPException(422, "有明確課名時請只選該課的授課教師；多位教師的一般心得請將課名留白。")
+    return names
+
+
 def reply_edits_enabled():
     # Temporary maintenance window, explicitly opened for data cleanup.
     # Set ENABLE_REPLY_EDITS=0 and redeploy to disable all reply edits.
     return os.getenv("ENABLE_REPLY_EDITS", "1") == "1"
 
 
-def register_reply_edit_routes(app, engine, questions, reviews, get_course, has_recommendation, write_guard):
+def register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard):
     @app.patch("/api/questions/{qid}/replies/{rid}")
     def edit_reply(qid: str, rid: str, body: ReplyEdit, request: Request, response: Response):
         if not reply_edits_enabled():
@@ -41,9 +57,8 @@ def register_reply_edit_routes(app, engine, questions, reviews, get_course, has_
         write_guard(request)
         recommend = body.reply_type == "recommend"
         name = (body.name or "").strip()
-        teacher = (body.teacher or "").strip()
-        if recommend and (not name or not teacher):
-            raise HTTPException(422, "推薦課程須填寫課名與授課教師；不確定時請保留輕鬆留言。")
+        names = linked_teachers(body.teacher, body.teachers, name) if recommend else []
+        teacher = names[0] if names else ""
         with engine.begin() as conn:
             # Scope edits to a published reply of this specific published question.
             target = conn.execute(
@@ -57,10 +72,17 @@ def register_reply_edit_routes(app, engine, questions, reviews, get_course, has_
                 raise HTTPException(404, "找不到這則公開留言。")
             values = {"content": body.content, "course_id": None,
                       "year": None, "cool": None, "sweet": None, "grade": None}
-            supported = has_recommendation(conn)
+            available = review_columns(conn)
+            supported = "recommendation" in available
+            if "teacher_names" in available:
+                values["teacher_names"] = None
+            if recommend and not name:
+                if "teacher_names" not in available:
+                    raise HTTPException(503, "教師心得尚未啟用。")
+                values["teacher_names"] = names
             if supported:
                 values["recommendation"] = None
-            if recommend:
+            if recommend and name:
                 if body.recommendation is not None and not supported:
                     raise HTTPException(503, "請管理員先啟用推薦程度欄位。")
                 values.update(course_id=get_course(conn, name, teacher),

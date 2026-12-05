@@ -8,11 +8,12 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect
+from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect, JSON
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
-from admin_edit import register_reply_edit_routes, reply_edits_enabled
+from sqlalchemy.dialects.postgresql import JSONB
+from admin_edit import register_reply_edit_routes, reply_edits_enabled, linked_teachers
 
 ROOT = Path(__file__).resolve().parent
 VERCEL = os.getenv("VERCEL") == "1"
@@ -57,6 +58,7 @@ reviews = Table("reviews", metadata,
     Column("id", String(32), primary_key=True),
     Column("course_id", String(32), ForeignKey("courses.id"), nullable=True, index=True),
     Column("question_id", String(32), ForeignKey("questions.id"), index=True),
+    Column("teacher_names", JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")),
     Column("year", String(160)), Column("content", Text),
     Column("cool", Integer), Column("sweet", Integer), Column("recommendation", Integer),
     Column("grade", String(10)), Column("source_url", String(2048)),
@@ -64,7 +66,8 @@ reviews = Table("reviews", metadata,
     Column("status", String(16), nullable=False, default="pending"),
     CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"),
     CheckConstraint("recommendation BETWEEN 1 AND 5", name="ck_reviews_recommendation"),
-    CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"))
+    CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"),
+    CheckConstraint("teacher_names IS NULL OR (course_id IS NULL AND question_id IS NOT NULL)", name="ck_reviews_teacher_only"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
@@ -140,11 +143,27 @@ class Review(BaseModel):
             raise ValueError("請提供 HTTP 或 HTTPS 網址")
         return v
 
+class LinkedReply(Review):
+    name: Annotated[str | None, Field(max_length=160)] = None
+    teachers: Annotated[list[Annotated[str, Field(max_length=160)]] | None, Field(max_length=20)] = None
+
+    @field_validator("name")
+    @classmethod
+    def name_valid(cls, v):
+        return (v or "").strip() or None
+
 def get_course(conn, name, teacher):
     teacher = (teacher or "").strip()
     where = (courses.c.name == name) & (courses.c.teacher == teacher)
     existing = conn.execute(select(courses.c.id).where(where)).scalar_one_or_none()
     if existing: return existing
+    # A trailing honorific must not create a duplicate course/teacher combination.
+    if teacher:
+        alternate = teacher[:-2].strip() if teacher.endswith("老師") else teacher + "老師"
+        if alternate:
+            existing = conn.execute(select(courses.c.id).where(
+                (courses.c.name == name) & (courses.c.teacher == alternate))).scalar_one_or_none()
+            if existing: return existing
     cid = uid()
     try:
         with conn.begin_nested():
@@ -153,25 +172,30 @@ def get_course(conn, name, teacher):
         return conn.execute(select(courses.c.id).where(where)).scalar_one()
     return cid
 
+def review_columns(conn):
+    return {c["name"] for c in inspect(conn).get_columns("reviews")}
+
 def has_recommendation(conn):
-    return any(c["name"] == "recommendation" for c in inspect(conn).get_columns("reviews"))
+    return "recommendation" in review_columns(conn)
 
 @app.get("/api/state")
 def state():
     with engine.connect() as conn:
         qs = [dict(r) for r in conn.execute(select(questions).where(questions.c.status=="published").order_by(questions.c.created_at.desc())).mappings()]
         # Keep the public site readable while the additive migration is pending.
-        columns = list(reviews.c) if has_recommendation(conn) else [c for c in reviews.c if c.name != "recommendation"]
+        available = review_columns(conn)
+        columns = [c for c in reviews.c if c.name in available]
         rs = [dict(r) for r in conn.execute(select(*columns).where(reviews.c.status=="published").order_by(reviews.c.created_at.desc())).mappings()]
         for r in rs:
             r.setdefault("recommendation", None)
+            r.setdefault("teacher_names", None)
         qids = {q["id"] for q in qs}
         rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
         comments = [r for r in rs if r["course_id"] is None]
         rs = [r for r in rs if r["course_id"] is not None]
         ids = {r["course_id"] for r in rs}
         cs = [dict(r) for r in conn.execute(select(courses).where(courses.c.id.in_(ids)).order_by(courses.c.name)).mappings()]
-    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments,"reply_edit_enabled":reply_edits_enabled() and writes_enabled()}
+    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments,"reply_edit_enabled":reply_edits_enabled() and writes_enabled(),"teacher_only_enabled":"teacher_names" in available}
 
 @app.post("/api/questions",status_code=201)
 def question(body: Question, request: Request):
@@ -182,17 +206,31 @@ def question(body: Question, request: Request):
     return {"id":qid,"status":status()}
 
 def save_review(body, qid=None):
+    name = (body.name or "").strip()
+    names = linked_teachers(body.teacher, getattr(body, "teachers", None), name) if qid else []
+    teacher = names[0] if names else (body.teacher or "").strip()
+    if not qid and not name:
+        raise HTTPException(422, "請填寫課程名稱。")
     if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.recommendation,body.grade))):
         raise HTTPException(422,"請填寫心得或修課資訊；留言必須包含文字。")
     with engine.begin() as conn:
         if qid and not conn.execute(select(questions.c.id).where((questions.c.id==qid)&(questions.c.status=="published"))).scalar_one_or_none():
             raise HTTPException(404,"找不到請益貼文。")
-        values = body.model_dump(exclude={"name","teacher"})
-        if body.recommendation is None:
-            values.pop("recommendation", None)
-        elif not has_recommendation(conn):
-            raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
-        cid=get_course(conn,body.name,body.teacher)
+        values = body.model_dump(exclude={"name","teacher","teachers"})
+        available = review_columns(conn)
+        if not name:
+            if "teacher_names" not in available:
+                raise HTTPException(503, "教師心得尚未啟用。")
+            values["teacher_names"] = names
+            for key in ("year", "cool", "sweet", "grade", "recommendation"):
+                values.pop(key, None)
+            cid = None
+        else:
+            if body.recommendation is None:
+                values.pop("recommendation", None)
+            elif "recommendation" not in available:
+                raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
+            cid = get_course(conn, name, teacher)
         rid=uid()
         conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**values))
     return {"id":rid,"course_id":cid,"status":status()}
@@ -203,7 +241,7 @@ def review(body: Review,request: Request):
     return save_review(body)
 
 @app.post("/api/questions/{qid}/replies",status_code=201)
-def reply(qid:str,body:Review,request:Request):
+def reply(qid:str,body:LinkedReply,request:Request):
     write_guard(request)
     return save_review(body,qid)
 
@@ -232,7 +270,7 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
         raise
     return {"id": rid, "status": visibility}
 
-register_reply_edit_routes(app, engine, questions, reviews, get_course, has_recommendation, write_guard)
+register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
