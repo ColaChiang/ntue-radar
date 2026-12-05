@@ -10,14 +10,31 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parent
-url = os.getenv("DATABASE_URL", "sqlite:///" + str(ROOT / "radar.sqlite3"))
+VERCEL = os.getenv("VERCEL") == "1"
+database_url = os.getenv("DATABASE_URL")
+if VERCEL and not database_url:
+    raise RuntimeError("Set DATABASE_URL in the Vercel project environment variables.")
+url = database_url or ("sqlite:///" + str(ROOT / "radar.sqlite3"))
 if url.startswith("postgres://"):
     url = url.replace("postgres://", "postgresql+psycopg://", 1)
 elif url.startswith("postgresql://"):
     url = url.replace("postgresql://", "postgresql+psycopg://", 1)
-engine = create_engine(url, pool_pre_ping=True)
+db_url = make_url(url)
+if VERCEL and db_url.get_backend_name() != "postgresql":
+    raise RuntimeError("Vercel deployment requires a persistent PostgreSQL database.")
+if db_url.get_backend_name() == "postgresql":
+    # Supavisor transaction mode provides server-side pooling.
+    # Psycopg automatic prepared statements must be disabled for shared transaction pooling.
+    if "sslmode" not in db_url.query:
+        db_url = db_url.update_query_dict({"sslmode": "require"})
+    engine = create_engine(db_url, poolclass=NullPool,
+                           connect_args={"prepare_threshold": None, "connect_timeout": 10})
+else:
+    engine = create_engine(db_url, pool_pre_ping=True)
 if engine.dialect.name == "sqlite":
     @event.listens_for(engine, "connect")
     def sqlite_fk(conn, record):
@@ -50,12 +67,15 @@ def init():
     metadata.create_all(engine)
 @app.on_event("startup")
 def startup():
-    init()
+    # The hosted schema is provisioned separately in Supabase SQL Editor.
+    # Do not run DDL on each cold start.
+    if engine.dialect.name == "sqlite":
+        init()
 
 def uid(): return uuid4().hex
 def now(): return datetime.now(timezone.utc).isoformat()
 def write_guard(request: Request):
-    hosted = engine.dialect.name != "sqlite" or bool(os.getenv("RENDER")) or bool(os.getenv("DATABASE_URL"))
+    hosted = VERCEL or engine.dialect.name != "sqlite" or bool(os.getenv("RENDER")) or bool(os.getenv("DATABASE_URL"))
     enabled = os.getenv("ENABLE_WRITES", "0" if hosted else "1") == "1"
     if not enabled:
         raise HTTPException(403, "目前尚未開放投稿。")
@@ -64,7 +84,7 @@ def write_guard(request: Request):
     if origin and urlsplit(origin).netloc != request.headers.get("host"):
         raise HTTPException(403, "來源不符。")
 def status():
-    return "pending" if os.getenv("DATABASE_URL") or os.getenv("RENDER") else "published"
+    return "pending" if VERCEL or os.getenv("DATABASE_URL") or os.getenv("RENDER") else "published"
 
 class Question(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=160)]

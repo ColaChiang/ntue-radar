@@ -18,7 +18,7 @@ index.html / style.css / app.js：前端（課程、教師、請益、展開心�
 api.js：集中處理 HTTP 請求。
 app.py：FastAPI、SQLAlchemy，支援本機 SQLite 與雲端 PostgreSQL。
 assets/crest.webp：使用者提供的校徽縮圖。
-docs/backend.md：Supabase 與 Render 部署說明。
+docs/backend.md：Supabase、Vercel 與 Render 部署說明。
 render.yaml：部署設定範本，公開寫入預設關閉。
 
 ## 正式上線之前
