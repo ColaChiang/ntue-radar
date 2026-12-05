@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 from sqlalchemy.dialects.postgresql import JSONB
-from admin_edit import register_reply_edit_routes, reply_edits_enabled, linked_teachers
+from admin_edit import register_reply_edit_routes, register_review_edit_routes, reply_edits_enabled, linked_teachers
 
 ROOT = Path(__file__).resolve().parent
 VERCEL = os.getenv("VERCEL") == "1"
@@ -271,6 +271,7 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
     return {"id": rid, "status": visibility}
 
 register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard)
+register_review_edit_routes(app, engine, reviews, Review, get_course, review_columns, write_guard)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

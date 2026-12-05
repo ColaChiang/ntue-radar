@@ -1,4 +1,4 @@
-"""Temporary public reply editing, including teacher-only recommendations."""
+"""Temporary public editing for replies and standalone course reviews."""
 import os
 from typing import Annotated, Literal
 
@@ -92,5 +92,41 @@ def register_reply_edit_routes(app, engine, questions, reviews, get_course, revi
                     values["recommendation"] = body.recommendation
             # Preserve id, question_id, source_url, created_at and status.
             conn.execute(update(reviews).where(reviews.c.id == rid, reviews.c.question_id == qid).values(**values))
+        response.headers["Cache-Control"] = "no-store"
+        return {"id": rid, "course_id": values["course_id"], "status": target["status"]}
+
+
+def register_review_edit_routes(app, engine, reviews, review_model, get_course, review_columns, write_guard):
+    @app.patch("/api/reviews/{rid}")
+    def edit_review(rid: str, body: review_model, request: Request, response: Response):
+        if not reply_edits_enabled():
+            raise HTTPException(403, "心得編輯功能已關閉。")
+        write_guard(request)
+        if not (body.content and body.content.strip()) and not any(
+            v is not None for v in (body.cool, body.sweet, body.recommendation, body.grade)
+        ):
+            raise HTTPException(422, "請填寫心得或修課資訊。")
+        with engine.begin() as conn:
+            # Only standalone published reviews may use this endpoint.
+            # Question-linked reviews must use the existing scoped reply endpoint.
+            target = conn.execute(
+                select(reviews.c.id, reviews.c.status)
+                .where(reviews.c.id == rid, reviews.c.question_id.is_(None),
+                       reviews.c.course_id.is_not(None), reviews.c.status == "published")
+                .with_for_update()
+            ).mappings().one_or_none()
+            if target is None:
+                raise HTTPException(404, "找不到這則公開的獨立課程心得。")
+            values = body.model_dump(exclude={"name", "teacher"})
+            values["year"] = (body.year or "").strip() or None
+            if "source_url" not in body.model_fields_set:
+                values.pop("source_url", None)
+            if "recommendation" not in review_columns(conn):
+                if body.recommendation is not None:
+                    raise HTTPException(503, "推薦程度欄位尚未啟用。")
+                values.pop("recommendation", None)
+            values["course_id"] = get_course(conn, body.name, body.teacher)
+            # Preserve the original id, created_at, question_id, and status.
+            conn.execute(update(reviews).where(reviews.c.id == rid).values(**values))
         response.headers["Cache-Control"] = "no-store"
         return {"id": rid, "course_id": values["course_id"], "status": target["status"]}
