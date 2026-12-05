@@ -105,6 +105,24 @@ class Question(BaseModel):
         if not v.strip(): raise ValueError("標題不得空白")
         return v.strip()
 
+class QuestionEdit(Question):
+    # Optional for compatibility: editing only the text preserves the original date.
+    created_at: Annotated[str | None, Field(max_length=40)] = None
+
+    @field_validator("created_at")
+    @classmethod
+    def date_valid(cls, v):
+        if v is None:
+            return None
+        try:
+            value = datetime.fromisoformat(v)
+            if value.utcoffset() is None:
+                raise ValueError("missing timezone")
+            return value.astimezone(timezone.utc).isoformat(timespec="seconds")
+        except (ValueError, OverflowError):
+            raise ValueError("請提供有效的發文日期及時間（含時區）。")
+
+
 class CasualComment(BaseModel):
     content: Annotated[str, Field(min_length=1, max_length=10000)]
     source_url: Annotated[str | None, Field(max_length=2048)] = None
@@ -272,7 +290,7 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
 
 register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard)
 register_review_edit_routes(app, engine, reviews, Review, get_course, review_columns, write_guard)
-register_question_edit_routes(app, engine, questions, Question, write_guard)
+register_question_edit_routes(app, engine, questions, QuestionEdit, write_guard)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

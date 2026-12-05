@@ -69,8 +69,22 @@ function ratingField(key,label){const primary=key==='recommendation';return `<di
 function reviewFields(prefix='',includeSource=true){return `<div class="fields"><div class="form-field"><label for="${prefix}year">修課年份 ${optional()}</label><input class="field" id="${prefix}year" name="year" maxlength="160" placeholder="例如 2024 或 113 年"><div class="formhint">未填寫時，顯示投稿日期。</div></div><div class="form-field"><label for="${prefix}grade">最終修課成績 ${optional()}</label><select class="field" id="${prefix}grade" name="grade"><option value="">不提供</option>${grades.map(g=>`<option value="${g}">${g}</option>`).join('')}</select></div>${ratingField('recommendation','推薦程度')}${ratingField('cool','涼度')}${ratingField('sweet','甜度')}</div>${includeSource?`<div class="form-field" style="margin-top:12px"><label for="${prefix}source">參考資料網址 ${optional()}</label><input type="url" class="field" id="${prefix}source" name="source_url" maxlength="1000" placeholder="自己的心得不必填網址"></div>`:''}` }
 function formTail(label){return `<div class="formhint">請避免人身攻擊、私人資料及未經查證的指控。投稿內容可能立即公開。</div><div class="error" role="alert"></div><div class="form-actions"><button type="submit" class="btn primary">${label}</button></div>`}
 function openForm(kind,c){$('modal-title').textContent=kind==='review'?'分享修課心得':'發表請益';$('modal-body').innerHTML=`<form data-kind="${kind}">${kind==='review'?`${courseFields(c,true,!!c)}<div class="form-section"><h3>修課經驗</h3>${reviewFields('m-')}<div class="form-field"><label for="review-content">心得文字 ${optional()}</label><textarea class="field" id="review-content" name="content" maxlength="10000" rows="5" placeholder="自由分享修課經驗。"></textarea><div class="formhint">心得文字、涼度、甜度、推薦程度、成績至少提供一項即可。</div></div></div>`:`<div class="form-field"><label for="q-title">標題 *</label><input id="q-title" class="field" name="title" maxlength="150" required placeholder="例如：想請問有推薦的通識課嗎？"></div><div class="form-field"><label for="q-body">內文 ${optional()}</label><textarea id="q-body" class="field" name="content" maxlength="10000" rows="6" placeholder="描述你的選課問題…"></textarea></div>`}${formTail(kind==='review'?'送出心得':'發表請益')}</form>`;$('modal').showModal()}
+// Article timestamps are stored in UTC. Date/time editing uses Taiwan (UTC+08:00),
+// regardless of the browser's current local timezone.
+function taipeiQuestionDate(value){
+  const ms=Date.parse(value);
+  return Number.isFinite(ms)?new Date(ms+8*3600000).toISOString().slice(0,19):'';
+}
+function questionDatePayload(value,original){
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value||''))throw Error('請填寫有效的發文日期與時間。');
+  const local=value.length===16?value+':00':value;
+  const timestamp=local+'+08:00';
+  if(taipeiQuestionDate(timestamp)!==local)throw Error('請填寫有效的發文日期與時間。');
+  // Preserve the original timestamp, including fractional seconds, on text-only edits.
+  return local===taipeiQuestionDate(original)?{}:{created_at:timestamp};
+}
 function questionEditForm(q){
-  return `<form data-kind="edit-question" data-qid="${esc(q.id)}"><div class="form-field"><label for="edit-q-title">標題 *</label><input id="edit-q-title" class="field" name="title" maxlength="160" required value="${esc(q.title)}"></div><div class="form-field"><label for="edit-q-body">內文 ${optional()}</label><textarea id="edit-q-body" class="field" name="content" maxlength="10000" rows="9" placeholder="描述你的選課問題…">${esc(q.content)}</textarea></div><p class="formhint">修改文章不會影響原有留言、課程心得及發文日期。若內文已有來源資訊，請保留。</p><div class="error" role="alert"></div><div class="form-actions"><button type="button" class="btn" data-act="close">取消</button><button type="submit" class="btn primary">儲存修改</button></div></form>`;
+  return `<form data-kind="edit-question" data-qid="${esc(q.id)}"><div class="form-field"><label for="edit-q-title">標題 *</label><input id="edit-q-title" class="field" name="title" maxlength="160" required value="${esc(q.title)}"></div><div class="form-field"><label for="edit-q-date">發文日期與時間（台灣時間） *</label><input id="edit-q-date" class="field" type="datetime-local" name="created_at" step="1" required value="${esc(taipeiQuestionDate(q.created_at))}"><div class="formhint">修改日期後，請益列表會依新的發文時間排序。</div></div><div class="form-field"><label for="edit-q-body">內文 ${optional()}</label><textarea id="edit-q-body" class="field" name="content" maxlength="10000" rows="9" placeholder="描述你的選課問題…">${esc(q.content)}</textarea></div><p class="formhint">修改文章不會影響原有留言、留言日期及課程心得。若內文已有來源資訊，請保留。</p><div class="error" role="alert"></div><div class="form-actions"><button type="button" class="btn" data-act="close">取消</button><button type="submit" class="btn primary">儲存修改</button></div></form>`;
 }
 function openEditQuestion(id){
   if(db.reply_edit_enabled!==true)return;
@@ -86,7 +100,9 @@ async function submitEditQuestion(form){
     if(db.reply_edit_enabled!==true)throw Error('請益編輯功能已關閉。');
     const data=Object.fromEntries(new FormData(form)),title=String(data.title||'').trim();
     if(!title)throw Error('請填寫標題。');
-    const res=await api.editQuestion(form.dataset.qid,{title,content:data.content||null});
+    const q=questionById(form.dataset.qid);
+    if(!q)throw Error('找不到這篇請益文章。');
+    const res=await api.editQuestion(q.id,{title,content:data.content||null,...questionDatePayload(data.created_at,q.created_at)});
     $('modal').close();
     // Keep the original composer and draft if a reply is being written.
     const composer=nav==='question'&&current===res.id?$('reply-composer'):null;

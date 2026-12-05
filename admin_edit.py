@@ -146,8 +146,11 @@ def register_question_edit_routes(app, engine, questions, question_model, write_
             ).mappings().one_or_none()
             if target is None:
                 raise HTTPException(404, "找不到這篇公開請益。")
-            # Preserve original identity, date, visibility, and all linked reviews.
-            conn.execute(update(questions).where(questions.c.id == qid).values(
-                title=body.title, content=body.content))
+            # Preserve identity, visibility and linked reviews. Only update the
+            # original timestamp if an explicitly supplied date has been validated.
+            values = {"title": body.title, "content": body.content}
+            if body.created_at is not None:
+                values["created_at"] = body.created_at
+            conn.execute(update(questions).where(questions.c.id == qid).values(**values))
         response.headers["Cache-Control"] = "no-store"
         return {"id": qid, "status": target["status"]}
