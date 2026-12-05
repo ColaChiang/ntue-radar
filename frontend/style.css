@@ -244,3 +244,6 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
   .nav button{padding-inline:10px}
   .header .btn{padding-inline:11px}
 }
+
+/* Keep the bell tower and site name visually connected on all screen sizes. */
+.header .brand{gap:2px}
