@@ -3,7 +3,7 @@ const app=document.querySelector('#app'),modal=document.querySelector('#modal'),
 let state={courses:[],reviews:[],questions:[]},query='',error='';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>v?new Date(v).toLocaleDateString('zh-TW'):'';
-const route=()=>location.hash.slice(1)||'courses';
+const route=()=>location.hash.slice(1)||'questions';
 const reviews=c=>state.reviews.filter(r=>r.course_id===c.id);
 const course=id=>state.courses.find(c=>c.id===id);
 const matching=v=>String(v??'').toLowerCase().includes(query.toLowerCase());
@@ -32,7 +32,7 @@ function render(keepFocus=false){
  const q=state.questions.find(q=>q.id===id);if(!q){app.innerHTML=empty('找不到貼文','請返回最新消息。');return}
  const rs=state.reviews.filter(r=>r.question_id===id);
  app.innerHTML='<a class="back" href="#questions">← 最新消息（請益）</a><article class="panel"><small>'+date(q.created_at)+'</small><h1>'+esc(q.title)+'</h1><p class="content">'+esc(q.content)+'</p></article><div class="heading section"><h2>'+rs.length+' 則留言</h2><button class="primary" data-action="reply">留言</button></div><div class="stack">'+rs.map((r,i)=>'<div><a href="#course/'+encodeURIComponent(r.course_id)+'">'+esc(course(r.course_id)?.name)+' '+esc(course(r.course_id)?.teacher)+'</a>'+review(r,i+1)+'</div>').join('')+'</div>';
- }else {location.hash='courses';return}
+ }else {location.hash='questions';return}
  if(keepFocus){const s=document.querySelector('#search');if(s){s.focus();s.setSelectionRange(query.length,query.length)}}
 }
 async function load(){try{const data=await api.state();if(!data||!['courses','reviews','questions'].every(k=>Array.isArray(data[k])))throw new Error('資料格式錯誤，請稍後再試。');state=data;error=''}catch(e){error=e.message}render()}
