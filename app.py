@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event
 from sqlalchemy.exc import IntegrityError
@@ -169,13 +169,5 @@ def reply(qid:str,body:Review,request:Request):
     write_guard(request)
     return save_review(body,qid)
 
-@app.get("/")
-def home(): return FileResponse(ROOT/"index.html")
-@app.get("/style.css")
-def css(): return FileResponse(ROOT/"style.css",media_type="text/css")
-@app.get("/app.js")
-def js(): return FileResponse(ROOT/"app.js",media_type="text/javascript")
-@app.get("/api.js")
-def api_js(): return FileResponse(ROOT/"api.js",media_type="text/javascript")
-@app.get("/assets/crest.webp")
-def crest(): return FileResponse(ROOT/"assets"/"crest.webp",media_type="image/webp")
+# Register after API routes so the frontend does not shadow the API.
+app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

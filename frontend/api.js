@@ -1,7 +1,7 @@
 // All network access is isolated here. Same-origin API served by FastAPI.
 export async function request(path, body) {
-  const response = await fetch('./api/' + path, body === undefined ? {} : {
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  const response = await fetch('/api/' + path, body === undefined ? {cache:'no-store',signal:AbortSignal.timeout(20000)} : {
+    method:'POST', signal:AbortSignal.timeout(20000), headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
   });
   if (!response.ok) {
     const data = await response.json().catch(()=>({}));

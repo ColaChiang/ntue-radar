@@ -13,11 +13,14 @@ python -m venv .venv
 開啟 http://127.0.0.1:8000；API 文件 http://127.0.0.1:8000/docs。
 首次執行建立空白 SQLite 資料庫 radar.sqlite3，已加入 gitignore。
 
+## 線上網站
+https://ntue-one-for-all.vercel.app/
+
 ## 架構
-index.html / style.css / app.js：前端（課程、教師、請益、展開心得）。
-api.js：集中處理 HTTP 請求。
+frontend/index.html / frontend/style.css / frontend/app.js：前端（課程、教師、請益、展開心得）。
+frontend/api.js：集中處理 HTTP 請求。
 app.py：FastAPI、SQLAlchemy，支援本機 SQLite 與雲端 PostgreSQL。
-assets/crest.webp：使用者提供的校徽縮圖。
+frontend/assets/crest.webp：使用者提供的校徽縮圖。
 docs/backend.md：Supabase、Vercel 與 Render 部署說明。
 render.yaml：部署設定範本，公開寫入預設關閉。
 
