@@ -4,7 +4,6 @@ export async function request(path, body, options={}) {
   if(body!==undefined){
     config.method=options.method||'POST';
     config.headers={'Content-Type':'application/json'};
-    if(options.token)config.headers.Authorization='Bearer '+options.token;
     config.body=JSON.stringify(body);
   }
   const response=await fetch('/api/'+path,config);
@@ -21,6 +20,5 @@ export const api={
   question:body=>request('questions',body),
   reply:(id,body)=>request('questions/'+encodeURIComponent(id)+'/replies',body),
   comment:(id,body)=>request('questions/'+encodeURIComponent(id)+'/comments',body),
-  verifyAdmin:token=>request('admin/verify',{},{token}),
-  editReply:(qid,rid,body,token)=>request('admin/questions/'+encodeURIComponent(qid)+'/replies/'+encodeURIComponent(rid),body,{method:'PATCH',token})
+  editReply:(qid,rid,body)=>request('questions/'+encodeURIComponent(qid)+'/replies/'+encodeURIComponent(rid),body,{method:'PATCH'})
 };

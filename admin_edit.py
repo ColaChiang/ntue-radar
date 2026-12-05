@@ -1,8 +1,6 @@
-"""Owner-only reply editing. No changes to public posting or database schema."""
-import hmac
+"""Temporary public reply editing. No changes to the database schema."""
 import os
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -29,29 +27,18 @@ class ReplyEdit(BaseModel):
         return value
 
 
-def admin_guard(request: Request):
-    secret = os.getenv("ADMIN_EDIT_TOKEN", "")
-    # Require a high-entropy secret configured only in the server environment.
-    if len(secret) < 32 or len(secret) > 256 or not secret.isascii() or not secret.isprintable() or any(c.isspace() for c in secret):
-        raise HTTPException(503, "管理者編輯尚未啟用，請先設定 ADMIN_EDIT_TOKEN。")
-    origin = request.headers.get("origin")
-    if origin and urlsplit(origin).netloc != request.headers.get("host"):
-        raise HTTPException(403, "來源不符。")
-    scheme, _, supplied = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(supplied.encode("utf-8"), secret.encode("utf-8")):
-        raise HTTPException(401, "管理者密鑰不正確。")
+def reply_edits_enabled():
+    # Temporary maintenance window, explicitly opened for data cleanup.
+    # Set ENABLE_REPLY_EDITS=0 and redeploy to disable all reply edits.
+    return os.getenv("ENABLE_REPLY_EDITS", "1") == "1"
 
 
-def register_admin_routes(app, engine, questions, reviews, get_course, has_recommendation):
-    @app.post("/api/admin/verify")
-    def verify(request: Request, response: Response):
-        admin_guard(request)
-        response.headers["Cache-Control"] = "no-store"
-        return {"ok": True}
-
-    @app.patch("/api/admin/questions/{qid}/replies/{rid}")
+def register_reply_edit_routes(app, engine, questions, reviews, get_course, has_recommendation, write_guard):
+    @app.patch("/api/questions/{qid}/replies/{rid}")
     def edit_reply(qid: str, rid: str, body: ReplyEdit, request: Request, response: Response):
-        admin_guard(request)
+        if not reply_edits_enabled():
+            raise HTTPException(403, "留言編輯功能已關閉。")
+        write_guard(request)
         recommend = body.reply_type == "recommend"
         name = (body.name or "").strip()
         teacher = (body.teacher or "").strip()

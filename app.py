@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Int
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
-from admin_edit import register_admin_routes
+from admin_edit import register_reply_edit_routes, reply_edits_enabled
 
 ROOT = Path(__file__).resolve().parent
 VERCEL = os.getenv("VERCEL") == "1"
@@ -77,10 +77,12 @@ def startup():
 
 def uid(): return uuid4().hex
 def now(): return datetime.now(timezone.utc).isoformat()
-def write_guard(request: Request):
+def writes_enabled():
     hosted = VERCEL or engine.dialect.name != "sqlite" or bool(os.getenv("RENDER")) or bool(os.getenv("DATABASE_URL"))
-    enabled = os.getenv("ENABLE_WRITES", "0" if hosted else "1") == "1"
-    if not enabled:
+    return os.getenv("ENABLE_WRITES", "0" if hosted else "1") == "1"
+
+def write_guard(request: Request):
+    if not writes_enabled():
         raise HTTPException(403, "目前尚未開放投稿。")
     # Browser cross-origin write protection; not a replacement for authentication.
     origin = request.headers.get("origin")
@@ -169,7 +171,7 @@ def state():
         rs = [r for r in rs if r["course_id"] is not None]
         ids = {r["course_id"] for r in rs}
         cs = [dict(r) for r in conn.execute(select(courses).where(courses.c.id.in_(ids)).order_by(courses.c.name)).mappings()]
-    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments}
+    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments,"reply_edit_enabled":reply_edits_enabled() and writes_enabled()}
 
 @app.post("/api/questions",status_code=201)
 def question(body: Question, request: Request):
@@ -230,7 +232,7 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
         raise
     return {"id": rid, "status": visibility}
 
-register_admin_routes(app, engine, questions, reviews, get_course, has_recommendation)
+register_reply_edit_routes(app, engine, questions, reviews, get_course, has_recommendation, write_guard)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

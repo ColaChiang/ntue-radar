@@ -122,5 +122,5 @@ header{background:#fff;border-bottom:1px solid #e6e3ec;box-shadow:0 2px 12px #29
 .thread-more-btn[aria-expanded=true] svg{transform:rotate(180deg)}
 @media(max-width:760px){.question-post-foot{margin-top:12px}.thread-comment-btn{padding:6px 9px}.discussion-thread .question-post .answer-form{padding-top:12px!important}.answer-list.is-collapsed .answer-teaser::after{height:42px}}
 
-/* Owner-only edit mode: controls are invisible to ordinary visitors. */
-.footer-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.admin-mode-btn,.admin-edit-btn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:4px 7px;border-radius:6px}.admin-mode-btn:hover,.admin-edit-btn:hover,.admin-mode-btn[aria-pressed=true]{background:var(--soft);color:var(--accent)}.admin-edit-btn{margin-left:auto;font-weight:650;color:var(--accent);min-height:28px}.admin-edit-btn[hidden]{display:none!important}.admin-mode-btn:focus-visible,.admin-edit-btn:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.footer-controls{gap:6px}.admin-edit-btn{padding:5px 9px}}
+/* Temporary reply editing. */
+.reply-edit-btn{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:4px 7px;border-radius:6px;margin-left:auto;font-weight:650;min-height:28px}.reply-edit-btn:hover{background:var(--soft)}.reply-edit-btn[hidden]{display:none!important}.reply-edit-btn:focus-visible{outline:2px solid var(--accent)}@media(max-width:760px){.reply-edit-btn{padding:5px 9px}}
