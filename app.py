@@ -337,7 +337,7 @@ def update_developer_note(body: DeveloperNoteEdit, request: Request):
     return {"content": values["content"], "images": values["images"], "edit_enabled": True}
 
 # Register public HTML routes before the static mount.
-register_seo_routes(app, ROOT, state)
+register_seo_routes(app, ROOT, state, read_developer_note)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

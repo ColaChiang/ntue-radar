@@ -39,8 +39,8 @@ GET /api/state 目前一次讀取公開資料；資料量增加後改成分頁�
 
 ## 搜尋引擎索引（SEO）
 
-- 正式路由：`/`、`/courses`、`/teachers`、`/course/{id}`、`/teacher/{name}`、`/review/{id}`、`/question/{id}`。舊 `/#...` 網址仍由前端轉換。FastAPI 在靜態掛載前提供含公開內容的 HTML，前端沿用既有樣式和匿名投稿。初次 HTML 內含原本公開的 state 資料，避免再抓一次 API；直接輸入網址仍能正常使用。
-- 每頁有獨立 title、description、canonical 和可爬取的連結。`/sitemap.xml` 由公開資料自動產生，未公開、找不到的內容不會收錄。無效詳細頁回傳 404；資料庫暫時失敗回傳 503，預覽環境及 API 回傳 noindex。無須資料庫遷移。
+- 正式路由：`/`、`/courses`、`/teachers`、`/developer-notes`、`/course/{id}`、`/teacher/{name}`、`/review/{id}`、`/question/{id}`。舊 `/#...` 網址仍由前端轉換。FastAPI 在靜態掛載前提供含公開內容的 HTML，前端沿用既有樣式和匿名投稿。初次 HTML 內含原本公開的 state 資料，避免再抓一次 API；直接輸入網址仍能正常使用。
+- 每頁有獨立 title、description、canonical 和可爬取的連結。非首頁具有可見的麵包屑與 BreadcrumbList JSON-LD，前端切換路由時同步更新。返回連結與課程/教師導覽保留 SPA 行為並提供實際 href。開發者小記直接輸出目前資料庫文章（無資料時使用前端預設文字），允許索引且自動列入 sitemap；編輯仍關閉。`/sitemap.xml` 由公開資料自動產生，未公開、找不到的內容不會收錄。無效詳細頁回傳 404；資料庫暫時失敗回傳 503，預覽環境及 API 回傳 noindex。無須資料庫遷移。
 - `SEO_INDEX_LEGACY` 預設為 `0`，以 2026-12-05（台灣時間）前日期、日期不明、Facebook 來源連結辨識可能的歷史轉載。相關詳細頁及含歷史全文的課程/討論頁回傳 `X-Robots-Tag: noindex, follow`，不放入 sitemap；列表仍可瀏覽並供搜尋引擎發現連結，列表摘要標記 `data-nosnippet`。這是保守啟發式辨識，不是逐篇授權稽核，也不等於封鎖公開內容或保證所有摘要文字不會被索引。確認歷史內容權利及隱私後，可在 Vercel Production 設定 `SEO_INDEX_LEGACY=1` 並重新部署。
 - 若改用自訂網域，設定 `SEO_SITE_URL` 並同步 robots.txt 中的 Sitemap 網址與首頁原始 metadata。Google 不保證索引；請在 Search Console 提交 `/sitemap.xml` 並使用 URL Inspection 測試個別網址。
 - 網站採匿名投稿，不捏造作者名稱；提供通用 WebPage JSON-LD，暫不宣稱符合 Google 論壇豐富搜尋結果的作者欄位要求。現階段 SSR 沿用完整公開 state，資料量顯著增加時應改為分頁及頁面查詢。

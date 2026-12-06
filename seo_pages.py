@@ -12,6 +12,7 @@ SITE = os.getenv('SEO_SITE_URL', 'https://ntue-one-for-all.vercel.app').rstrip('
 NAME = '國北選課沒地雷Plus+'
 HOME_TITLE = '國北選課沒地雷Plus｜國北教大修課心得與選課建議｜NTUE+'
 HOME_DESC = '大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！'
+NOTE_DESC = 'NTUE+（國北選課沒地雷Plus+）的開發者小記，分享網站的誕生、匿名心得機制及開發理念。'
 LAUNCH = datetime(2026, 12, 4, 16, tzinfo=timezone.utc)
 LEGACY_SOURCE = re.compile(r'(?:facebook\.com|fb\.com|fb\.watch|fb\.me)', re.I)
 
@@ -99,7 +100,7 @@ class PublicPages:
         return self.include_legacy or not legacy(row)
 
     def indexable(self, kind, ident=None):
-        if kind in ('questions', 'courses', 'teachers'):
+        if kind in ('questions', 'courses', 'teachers', 'developer-notes'):
             return True
         if kind == 'question':
             q = self.questions.get(ident)
@@ -189,14 +190,100 @@ class PublicPages:
         return None
 
     def sitemap_paths(self):
-        yield from ('/', '/courses', '/teachers')
+        yield from ('/', '/courses', '/teachers', '/developer-notes')
         for kind, values in [('course', self.courses), ('teacher', self.names), ('question', self.questions), ('review', self.reviews)]:
             for ident in values:
                 if self.indexable(kind, ident):
                     yield path_for(kind, ident)
 
 
-def build_html(template, path, title, description, body, data=None, structured=None):
+def note_body(data, root):
+    content = data.get('content')
+    if not content:
+        source = (root / 'frontend' / 'developer-notes.js').read_text(encoding='utf-8')
+        match = re.fullmatch(r'\s*export const defaultDeveloperNote\s*=\s*(.+);\s*', source, flags=re.S)
+        content = json.loads(match[1]) if match else ''
+    images = data.get('images') or {}
+
+    def inline(line):
+        parts = re.split(r'(https?://[^\s<>"\']+)', line)
+        return ''.join(f'<a href="{h(part)}" target="_blank" rel="noopener noreferrer">{h(part)}</a>' if i % 2 else h(part)
+                       for i, part in enumerate(parts))
+
+    blocks = []
+    for line in content.splitlines():
+        if not line.strip():
+            continue
+        heading = re.match(r'^(#{2,3})\s+(.+)$', line)
+        image = re.fullmatch(r'!\[([^\]]*)\]\(([^)]+)\)\s*', line)
+        if heading:
+            level = len(heading[1])
+            attr = ' class="developer-note-greeting"' if level == 2 else ''
+            blocks.append(f'<h{level}{attr}>{inline(heading[2])}</h{level}>')
+        elif image:
+            src = images.get(image[2]) or image[2]
+            if re.fullmatch(r'/assets/developer-(code|spirit|hero)\.webp|data:image/webp;base64,[A-Za-z0-9+/=]+', src):
+                blocks.append(f'<figure class="developer-note-meme"><img src="{h(src)}" alt="{h(image[1])}" loading="lazy" decoding="async"></figure>')
+            else:
+                blocks.append(f'<p class="muted">圖片無法顯示：{h(image[1])}</p>')
+        else:
+            blocks.append(f'<p>{inline(line)}</p>')
+    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>開發者小記</h1></div><article class="panel developer-note"><div class="developer-note-body">' + ''.join(blocks) + '</div></article></div>'
+
+
+def breadcrumb_items(pages, kind, ident=None):
+    if kind == 'questions':
+        return []
+    items = [('questions', None, '首頁')]
+    if kind == 'question':
+        items.append((kind, ident, pages.questions[ident]['title']))
+    elif kind == 'course':
+        items.extend([('courses', None, '課程心得'), (kind, ident, pages.course_label(pages.courses[ident]))])
+    elif kind == 'teacher':
+        items.extend([('teachers', None, '教師索引'), (kind, ident, teacher_label(ident))])
+    elif kind == 'review':
+        r = pages.reviews[ident]
+        course = None
+        name = None
+        for t in targets(r):
+            course = pages.courses.get(t.get('course_id'))
+            names = sorted(teacher_names(t))
+            if course or names:
+                name = names[0] if names else None
+                break
+        if course:
+            items.extend([('courses', None, '課程心得'), ('course', course['id'], pages.course_label(course))])
+        elif name:
+            items.extend([('teachers', None, '教師索引'), ('teacher', name, teacher_label(name))])
+        else:
+            items.append(('courses', None, '課程心得'))
+        items.append((kind, ident, '單篇心得'))
+    else:
+        items.append((kind, None, {'courses': '課程心得', 'teachers': '教師索引', 'developer-notes': '開發者小記'}[kind]))
+    return items
+
+
+def breadcrumb_html(items):
+    if not items:
+        return '<nav class="breadcrumbs" id="breadcrumbs" aria-label="麵包屑導覽" hidden></nav>'
+    detail = ' breadcrumb-detail' if items[-1][0] not in ('courses', 'teachers') else ''
+    entries = []
+    for i, (kind, ident, label) in enumerate(items):
+        if i == len(items) - 1:
+            entries.append(f'<li><span aria-current="page">{h(label)}</span></li>')
+        else:
+            act = 'nav' if ident is None else kind
+            entries.append(f'<li><a href="{h(path_for(kind, ident))}" data-act="{h(act)}" data-id="{h(kind if ident is None else ident)}">{h(label)}</a></li>')
+    return f'<nav class="breadcrumbs{detail}" id="breadcrumbs" aria-label="麵包屑導覽"><ol>' + ''.join(entries) + '</ol></nav>'
+
+
+def breadcrumb_schema(items):
+    return {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
+        {'@type': 'ListItem', 'position': i, 'name': label, 'item': SITE + path_for(kind, ident)}
+        for i, (kind, ident, label) in enumerate(items, 1)]}
+
+
+def build_html(template, path, title, description, body, data=None, structured=None, crumbs=None):
     canonical = SITE + path
     template = re.sub(r'<title>.*?</title>', lambda _: '<title>' + h(title) + '</title>', template, count=1, flags=re.S)
     replacements = {'description': description, 'og:title': title, 'og:description': description, 'og:url': canonical, 'twitter:title': title, 'twitter:description': description}
@@ -204,7 +291,10 @@ def build_html(template, path, title, description, body, data=None, structured=N
         template = re.sub(r'(<meta (?:name|property)="' + re.escape(name) + r'" content=")[^"]*(">)', lambda m: m[1] + h(value) + m[2], template, count=1)
     template = re.sub(r'(<link rel="canonical" href=")[^"]*(">)', lambda m: m[1] + h(canonical) + m[2], template, count=1)
     template = re.sub(r'(<main\b[^>]*>).*?(</main>)', lambda m: m[1] + body + m[2], template, count=1, flags=re.S)
+    template = re.sub(r'<nav\b[^>]*id="breadcrumbs"[^>]*>.*?</nav>', lambda _: breadcrumb_html(crumbs or []), template, count=1, flags=re.S)
     scripts = ''
+    if crumbs:
+        scripts += '<script id="breadcrumb-data" type="application/ld+json">' + script_json(breadcrumb_schema(crumbs)) + '</script>'
     if data is not None:
         scripts += '<script id="initial-data" type="application/json">' + script_json(data) + '</script>'
     if structured:
@@ -212,7 +302,7 @@ def build_html(template, path, title, description, body, data=None, structured=N
     return template.replace('</body>', scripts + '</body>', 1)
 
 
-def register_seo_routes(app, root, public_state):
+def register_seo_routes(app, root, public_state, read_note):
     def preview():
         return os.getenv('VERCEL_ENV') in ('preview', 'development')
 
@@ -220,10 +310,11 @@ def register_seo_routes(app, root, public_state):
         template = (root / 'frontend' / 'index.html').read_text(encoding='utf-8')
         try:
             pages = PublicPages(public_state())
+            note = read_note() if kind == 'developer-notes' else None
         except SQLAlchemyError:
             return HTMLResponse(template, status_code=503, headers={'Retry-After': '60', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store'})
         if kind == 'developer-notes':
-            result = ('開發者小記｜' + NAME, 'NTUE+ 開發者小記。', '<h1>開發者小記</h1><p>國北選課沒地雷Plus+ 開發紀錄。</p>')
+            result = ('開發者小記｜' + NAME, NOTE_DESC, note_body(note, root))
         elif kind in ('questions', 'courses', 'teachers'):
             result = pages.listing(kind)
         else:
@@ -239,7 +330,7 @@ def register_seo_routes(app, root, public_state):
         # The platform does not record author names. Use truthful WebPage metadata
         # rather than publishing ineligible author-required forum rich-result markup.
         structured = {'@context': 'https://schema.org', '@type': 'WebPage', 'name': title, 'description': description, 'url': SITE + path, 'inLanguage': 'zh-Hant'} if allowed else None
-        return HTMLResponse(build_html(template, path, title, description, body, pages.data, structured), headers=headers)
+        return HTMLResponse(build_html(template, path, title, description, body, pages.data, structured, breadcrumb_items(pages, kind, ident)), headers=headers)
 
     @app.middleware('http')
     async def api_robots(request, call_next):
