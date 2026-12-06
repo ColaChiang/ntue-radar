@@ -1,5 +1,5 @@
 import {api} from './api.js?v=edit3';
-import {developerNotes} from './developer-notes.js?v=1';
+import {developerNoteHtml} from './developer-notes.js?v=2';
 import {createCourseAutocomplete,teacherDisplay} from './autocomplete.js?v=multi-target-1';
 'use strict';
 const $=id=>document.getElementById(id), root=$('main');
@@ -136,8 +136,7 @@ function renderQuestion(){const q=questionById(current);if(!q){root.innerHTML='<
 function setReplyComposer(open){const form=$('reply-composer'),btn=$('reply-toggle');if(!form||!btn)return;form.hidden=!open;btn.setAttribute('aria-expanded',String(open));btn.querySelector('span').textContent=open?'收合留言表單':'留言';if(open){const input=form.querySelector('[name=content]');if(input){input.focus({preventScroll:true});const rect=input.getBoundingClientRect();if(rect.top<80||rect.bottom>innerHeight)input.scrollIntoView({block:'nearest',behavior:'smooth'})}}else btn.focus({preventScroll:true})}
 function toggleReplies(){const list=$('thread-answer-list'),more=$('thread-more-answers'),btn=$('thread-more-toggle');if(!list||!more||!btn)return;threadExpanded=more.hidden;more.hidden=!threadExpanded;list.classList.toggle('is-collapsed',!threadExpanded);btn.setAttribute('aria-expanded',String(threadExpanded));btn.querySelector('span').textContent=threadExpanded?'收合留言':`展開更多留言（還有 ${btn.dataset.remaining} 則）`;if(!threadExpanded){btn.focus({preventScroll:true});btn.scrollIntoView({block:'nearest',behavior:'instant'})}}
 function renderDeveloperNotes(){
-  const notes=developerNotes.map(note=>`<article class="panel developer-note">${note.date?`<p class="developer-note-date">${esc(note.date)}</p>`:''}${note.title?`<h2>${esc(note.title)}</h2>`:''}<div class="developer-note-body">${esc(note.content)}</div></article>`).join('');
-  root.innerHTML=`<div class="reading-wrap developer-notes"><div class="heading"><h1>開發者小記</h1></div>${notes||'<section class="panel developer-note"><p class="muted">目前尚未有小記。</p></section>'}</div>`;
+  root.innerHTML=`<div class="reading-wrap developer-notes"><div class="heading"><h1>開發者小記</h1></div><article class="panel developer-note"><div class="developer-note-body">${developerNoteHtml}</div></article></div>`;
 }
 function render(){navState();if(nav==='developer-notes'){renderDeveloperNotes();return}if(loadError){root.innerHTML=`<div class="feed-wrap"><div class="empty"><h3>無法連接資料庫</h3><p>${esc(loadError)}</p><button class="btn primary" data-act="retry">重新載入</button></div></div>`;return}if(nav==='course')renderCourse();else if(nav==='review')renderReview();else if(nav==='teacher')renderTeacher();else if(nav==='question')renderQuestion();else if(nav==='questions')renderQuestions();else renderList()}
 function optional(){return '<span class="optional">選填</span>'}
