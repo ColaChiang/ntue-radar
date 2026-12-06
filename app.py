@@ -299,6 +299,12 @@ register_review_edit_routes(app, engine, reviews, Review, get_course, review_col
 register_question_edit_routes(app, engine, questions, QuestionEdit, write_guard)
 
 
+def developer_note_edits_enabled():
+    # Temporarily allow public edits of the developer note only.
+    # Set ENABLE_DEVELOPER_NOTE_EDITS=0 to close editing again.
+    return os.getenv("ENABLE_DEVELOPER_NOTE_EDITS", "1") == "1"
+
+
 class DeveloperNoteEdit(BaseModel):
     content: Annotated[str, Field(min_length=1, max_length=25000)]
     images: Annotated[dict[str, str], Field(max_length=10)]
@@ -308,11 +314,11 @@ def read_developer_note():
     with engine.connect() as conn:
         row = conn.execute(select(developer_note.c.content, developer_note.c.images).where(developer_note.c.id == 1)).mappings().first()
     data = dict(row) if row else {"content": None, "images": {}}
-    return {**data, "edit_enabled": reply_edits_enabled() and writes_enabled()}
+    return {**data, "edit_enabled": developer_note_edits_enabled() and writes_enabled()}
 
 @app.put("/api/developer-note")
 def update_developer_note(body: DeveloperNoteEdit, request: Request):
-    if not reply_edits_enabled():
+    if not developer_note_edits_enabled():
         raise HTTPException(403, "開發者小記編輯功能已關閉。")
     write_guard(request)
     if not body.content.strip():
