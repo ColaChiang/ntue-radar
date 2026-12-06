@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
+from seo_pages import register_seo_routes
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, BigInteger, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect, JSON
 from sqlalchemy.exc import IntegrityError
@@ -329,6 +330,9 @@ def update_developer_note(body: DeveloperNoteEdit, request: Request):
     with engine.begin() as conn:
         conn.execute(upsert(developer_note).values(id=1, **values).on_conflict_do_update(index_elements=[developer_note.c.id], set_=values))
     return {"content": values["content"], "images": values["images"], "edit_enabled": True}
+
+# Register public HTML routes before the static mount.
+register_seo_routes(app, ROOT, state)
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

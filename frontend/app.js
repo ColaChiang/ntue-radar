@@ -28,21 +28,21 @@ const reviewCount=rs=>new Set(rs.map(r=>r.id)).size;
 const contains=(v,q)=>norm(v).includes(norm(q));
 function setStatus(){const el=$('status');el.replaceChildren();const dot=document.createElement('span');dot.className='dot'+(online?' online':'');el.append(dot,online?'網站已連線':'連線失敗');}
 async function refresh(){try{const data=await api.state();if(!data||!['courses','questions','reviews'].every(k=>Array.isArray(data[k])))throw Error('資料格式不正確');db={...data,comments:Array.isArray(data.comments)?data.comments:[]};online=true;loadError=''}catch(e){online=false;loadError=e.message||'無法載入資料'}setStatus();}
-async function load(){await refresh();readRoute();}
+async function load(){const seed=$('initial-data');if(seed){try{const data=JSON.parse(seed.textContent);if(['courses','questions','reviews'].every(k=>Array.isArray(data[k]))){db={...data,comments:Array.isArray(data.comments)?data.comments:[]};online=true;loadError='';seed.remove();setStatus();readRoute();return}}catch{}seed.remove()}await refresh();readRoute();}
 function showToast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3600)}
-const routeHash=(n,x)=>'#'+n+(x?'/'+encodeURIComponent(x):'');
+const routePath=(n,x)=>n==='questions'?'/':'/'+n+(x?'/'+encodeURIComponent(x):'');
 function detailTeacherLink(t){
   const name=teacherKey(t);
   if(!name)return esc(teacherDisplay(t));
-  return `<a class="detail-teacher-link" href="${esc(routeHash('teacher',name))}" data-act="teacher" data-id="${esc(name)}">${esc(teacherDisplay(t))}</a>`;
+  return `<a class="detail-teacher-link" href="${esc(routePath('teacher',name))}" data-act="teacher" data-id="${esc(name)}">${esc(teacherDisplay(t))}</a>`;
 }
-const routeMemory=()=>history.state?.radar?.hash===location.hash?history.state.radar:null;
+const routeMemory=()=>history.state?.radar?.hash===location.pathname?history.state.radar:null;
 function viewSnapshot(){return {nav,current,query,sort,expanded:threadExpanded,scroll:window.scrollY||0}}
 function navigate(n,x=null,writeHistory=true,restoreView=null){
-  const h=routeHash(n,x),from=routeHash(nav,current),memory=routeMemory();
+  const h=routePath(n,x),from=routePath(nav,current),memory=routeMemory();
   let state=memory;
-  if(writeHistory&&location.hash!==h){
-    const view=viewSnapshot(),matched=location.hash===from;
+  if(writeHistory&&location.pathname!==h){
+    const view=viewSnapshot(),matched=location.pathname===from;
     const fromTeacher=(n==='course'&&['teachers','teacher'].includes(nav))||(n==='teacher'&&['teachers','courses','course','review'].includes(nav));
     const carryBack=['course','review'].includes(n)&&['course','review'].includes(nav)?teacherBack:null;
     const back=fromTeacher?{view,useHistory:matched}:carryBack?{view:carryBack.view,useHistory:false}:null;
@@ -52,15 +52,50 @@ function navigate(n,x=null,writeHistory=true,restoreView=null){
       history.pushState({radar:state},'',h);
     }catch{
       if(back)back.useHistory=false;
-      location.hash=h;
+      location.assign(h);return;
     }
   }
   const view=restoreView||(!writeHistory?state?.view:null);
   teacherBack=state?.back||null;
   nav=n;current=x;query=view?.query||'';sort=view?.sort||'count';threadExpanded=!!view?.expanded;
-  render();window.scrollTo(0,view?.scroll||0);
+  render();updateRouteMetadata();window.scrollTo(0,view?.scroll||0);
 }
-function readRoute(){let [n,x]=location.hash.slice(1).split('/');if(!['courses','teachers','teacher','questions','course','question','review','developer-notes'].includes(n)){n='questions';x=null}try{x=x?decodeURIComponent(x):null}catch{x=null}navigate(n,x,false)}
+function readRoute(){
+  const lists=['courses','teachers','questions','developer-notes'],details=['course','teacher','question','review'],routes=[...lists,...details];
+  const legacy=location.hash.slice(1).replace(/^\/+/,''),useLegacy=['/','/index.html'].includes(location.pathname)&&routes.includes(legacy.split('/')[0]);
+  const raw=useLegacy?legacy:location.pathname.replace(/^\/+|\/+$/g,'');
+  let [n,...parts]=raw.split('/'),x=null;
+  if(!routes.includes(n))n='questions';
+  try{x=parts.length?decodeURIComponent(parts.join('/')):null}catch{}
+  if(details.includes(n)&&!x)n=n==='teacher'?'teachers':n==='question'?'questions':'courses';
+  if(!details.includes(n))x=null;
+  if(n==='teacher')x=teacherKey(x)||'未提供教師';
+  const dest=routePath(n,x);
+  if(useLegacy||location.pathname!==dest){
+    try{history.replaceState({radar:{hash:dest,view:null,back:null}},'',dest+location.search)}catch{}
+  }
+  navigate(n,x,false);
+}
+function updateRouteMetadata(){
+  if(loadError)return;
+  const suffix='國北選課沒地雷Plus+',homeTitle=suffix+'｜國北教大修課心得與選課建議';
+  const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,155);
+  let title=homeTitle,description='國立臺北教育大學（NTUE）非官方選課心得分享平台，查詢課程、教師評價、修課心得與選課請益。';
+  if(nav==='courses')title='國北教大課程心得｜'+suffix;
+  else if(nav==='teachers')title='國北教大教師索引｜'+suffix;
+  else if(nav==='developer-notes')title='開發者小記｜'+suffix;
+  else if(nav==='question'){const q=questionById(current);if(q){title=q.title+'｜'+suffix;description=clean(q.content||q.title)}}
+  else if(nav==='course'){const c=courseById(current);if(c){title=courseText(c)+'｜國北教大修課心得｜'+suffix;description=clean(reviewsFor(c.id).find(r=>r.content)?.content||courseText(c)+'的修課心得')}}
+  else if(nav==='teacher'){title=teacherDisplay(current)+'｜國北教大教師評價｜'+suffix;description=clean(teacherNotesFor(current).find(r=>r.content)?.content||teacherDisplay(current)+'的課程與教師心得')}
+  else if(nav==='review'){const r=reviewById(current);if(r){const labels=reviewTargets(r).flatMap(t=>t.course_id?[courseText(courseById(t.course_id))]:targetNames(t).map(teacherDisplay)).filter(Boolean);title=(labels.join('、')||'修課心得')+'｜修課心得｜'+suffix;description=clean(r.content||title)}}
+  document.title=title;
+  const canonical=document.querySelector('link[rel="canonical"]'),url=new URL(routePath(nav,current),canonical?.href||location.origin).href;
+  if(canonical)canonical.href=url;
+  for(const [name,value] of [['description',description],['og:title',title],['og:description',description],['og:url',url],['twitter:title',title],['twitter:description',description]]){
+    const el=document.querySelector('meta[name="'+name+'"],meta[property="'+name+'"]');if(el)el.content=value;
+  }
+  for(const el of document.querySelectorAll('script[type="application/ld+json"]')){try{const data=JSON.parse(el.textContent);if(data['@type']==='WebPage'){data.name=title;data.description=description;data.url=url;el.textContent=JSON.stringify(data)}}catch{}}
+}
 function teacherReturnButton(fallback){
   const dest=teacherBack?.view;
   if(dest?.nav==='teacher')return `<button type="button" class="back" data-act="teacher-back">‹ 返回 ${esc(teacherDisplay(dest.current))}</button>`;
@@ -76,11 +111,11 @@ function returnToTeacher(){
   if(back.useHistory&&routeMemory()?.back?.useHistory){history.back();return}
   navigate(dest.nav,dest.current,true,dest);
 }
-function navState(){const active=['course','review'].includes(nav)?(teacherBack&&['teachers','teacher'].includes(teacherBack.view?.nav)?'teachers':'courses'):nav==='question'?'questions':nav==='teacher'?'teachers':nav;document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.id===active))}
+function navState(){const active=['course','review'].includes(nav)?(teacherBack&&['teachers','teacher'].includes(teacherBack.view?.nav)?'teachers':'courses'):nav==='question'?'questions':nav==='teacher'?'teachers':nav;document.querySelectorAll('.nav [data-act="nav"]').forEach(b=>b.classList.toggle('active',b.dataset.id===active))}
 function searchBox(placeholder){return `<div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#677383" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><input id="search" aria-label="搜尋" placeholder="${esc(placeholder)}" value="${esc(query)}"><button class="clear" data-act="clear">清除</button></div>`}
 function stats(){return `<div class="stats"><span><strong>${db.courses.filter(c=>reviewsFor(c.id).length).length}</strong> 個課程</span><span class="sep"></span><span><strong>${allReviews().filter(r=>reviewTargets(r).length).length}</strong> 則心得</span></div>`}
 function listMatches(){const search=norm(query);return db.courses.filter(c=>reviewsFor(c.id).length).filter(c=>contains(courseText(c),search)||reviewsFor(c.id).some(r=>contains(r.content,search)))}
-function card(c){const rr=reviewsFor(c.id),r=ordered(rr).find(r=>r.content);return `<article class="card course-index-card"><h3><a class="course-card-open" href="${esc(routeHash('course',c.id))}" data-act="course" data-id="${esc(c.id)}">${esc(c.name)}</a></h3>${c.teacher?`<div class="teacher"><a class="course-teacher-link" href="${esc(routeHash('teacher',teacherKey(c.teacher)||'未提供教師'))}" data-act="teacher" data-id="${esc(teacherKey(c.teacher)||'未提供教師')}" aria-label="查看${esc(teacherDisplay(c.teacher))}的課程與心得"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>${esc(teacherDisplay(c.teacher))}</span></a></div>`:''}<div class="excerpt">${r?esc(r.content):''}</div><div class="card-foot"><span><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8 8 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>${rr.length} 則心得</b></span><span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></div></article>`}
+function card(c){const rr=reviewsFor(c.id),r=ordered(rr).find(r=>r.content);return `<article class="card course-index-card"><h3><a class="course-card-open" href="${esc(routePath('course',c.id))}" data-act="course" data-id="${esc(c.id)}">${esc(c.name)}</a></h3>${c.teacher?`<div class="teacher"><a class="course-teacher-link" href="${esc(routePath('teacher',teacherKey(c.teacher)||'未提供教師'))}" data-act="teacher" data-id="${esc(teacherKey(c.teacher)||'未提供教師')}" aria-label="查看${esc(teacherDisplay(c.teacher))}的課程與心得"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>${esc(teacherDisplay(c.teacher))}</span></a></div>`:''}<div class="excerpt" data-nosnippet>${r?esc(String(r.content||'').slice(0,180)):''}</div><div class="card-foot"><span><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8 8 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>${rr.length} 則心得</b></span><span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></div></article>`}
 function teacherListing(rs){
   const groups=new Map(),get=t=>{const key=teacherKey(t)||'未提供教師';if(!groups.has(key))groups.set(key,{courses:[],notes:[]});return groups.get(key)};
   for(const c of rs)get(c.teacher).courses.push(c);
@@ -101,7 +136,7 @@ function teacherListing(rs){
     if(sort==='recent')return b.latest-a.latest||byName;
     return Number(a.t==='未提供教師')-Number(b.t==='未提供教師')||byName;
   });
-  return `<p class="results">找到 ${groups.size} 個教師項目</p><div class="teacher-grid">${entries.map(({t,g,courseCount})=>`<section class="teacher-card"><h3><button type="button" class="teacher-card-open" data-act="teacher" data-id="${esc(t)}" aria-label="查看${esc(teacherDisplay(t))}的所有課程與心得"><span>${esc(teacherDisplay(t))}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></h3><span class="muted smalltext">${g.courses.length} 門課程 · ${courseCount} 則課程心得${g.notes.length?' · '+g.notes.length+' 則教師心得':''}</span><div class="teacher-links">${g.courses.map(c=>`<button data-act="course" data-id="${esc(c.id)}"><span>${esc(c.name)}</span><span>${reviewsFor(c.id).length} 則 ›</span></button>`).join('')}${g.notes.length?`<button data-act="teacher" data-id="${esc(t)}"><span>教師心得（未指定課程）</span><span>${g.notes.length} 則 ›</span></button>`:''}</div></section>`).join('')}</div>`;
+  return `<p class="results">找到 ${groups.size} 個教師項目</p><div class="teacher-grid">${entries.map(({t,g,courseCount})=>`<section class="teacher-card"><h3><a class="teacher-card-open" href="${esc(routePath('teacher',t))}" data-act="teacher" data-id="${esc(t)}" aria-label="查看${esc(teacherDisplay(t))}的所有課程與心得"><span>${esc(teacherDisplay(t))}</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></h3><span class="muted smalltext">${g.courses.length} 門課程 · ${courseCount} 則課程心得${g.notes.length?' · '+g.notes.length+' 則教師心得':''}</span><div class="teacher-links">${g.courses.map(c=>`<button data-act="course" data-id="${esc(c.id)}"><span>${esc(c.name)}</span><span>${reviewsFor(c.id).length} 則 ›</span></button>`).join('')}${g.notes.length?`<button data-act="teacher" data-id="${esc(t)}"><span>教師心得（未指定課程）</span><span>${g.notes.length} 則 ›</span></button>`:''}</div></section>`).join('')}</div>`;
 }
 function renderTeacher(){
   const t=teacherKey(current)||'未提供教師',notes=ordered(teacherNotesFor(t)),cs=db.courses.filter(c=>(teacherKey(c.teacher)||'未提供教師')===t&&reviewsFor(c.id).length);
@@ -114,10 +149,10 @@ function metrics(r,tag="div"){const parts=[];for(const [key,label] of [['recomme
 function reviewMeta(r,tag="div"){return `<${tag} class="review-meta"><span>${esc(reviewDate(r))}</span><span class="pill">${r.question_id?'請益回覆':r.course_id?'修課心得':'教師心得'}</span></${tag}>`}
 function reviewSources(r){const url=safeurl(r.source_url);return url||r.question_id?`<div class="source">${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">參考資料 ↗</a>`:''}${r.question_id?`<button data-act="question" data-id="${esc(r.question_id)}">查看原始請益</button>`:''}</div>`:''}
 function reviewEditButton(r){return db.reply_edit_enabled===true?`<button type="button" class="reply-edit-btn review-edit-btn" data-act="edit-review" data-id="${esc(r.id)}">編輯</button>`:''}
-function reviewCard(r){return `<article class="full-review${db.reply_edit_enabled===true?' editable-review':''}" id="review-${esc(r.id)}">${reviewEditButton(r)}<details class="review-disclosure"><summary>${reviewMeta(r,'span')}<span class="review-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>${metrics(r,'span')}${r.content?`<span class="review-preview">${esc(r.content)}</span>`:''}<span class="review-toggle"><span class="when-closed">展開心得</span><span class="when-open">收合心得</span></span></summary><div class="review-body">${r.content?`<p class="review-content">${esc(r.content)}</p>`:'<p class="muted smalltext">此則僅提供修課資訊。</p>'}<div class="review-body-footer">${reviewSources(r)}<button type="button" class="collapse-review" data-act="collapse-review">收合 ↑</button></div></div></details></article>`}
+function reviewCard(r){return `<article class="full-review${db.reply_edit_enabled===true?' editable-review':''}" id="review-${esc(r.id)}">${reviewEditButton(r)}<details class="review-disclosure"><summary>${reviewMeta(r,'span')}<span class="review-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>${metrics(r,'span')}${r.content?`<span class="review-preview">${esc(r.content)}</span>`:''}<span class="review-toggle"><span class="when-closed">展開心得</span><span class="when-open">收合心得</span></span></summary><div class="review-body">${r.content?`<p class="review-content">${esc(r.content)}</p>`:'<p class="muted smalltext">此則僅提供修課資訊。</p>'}<div class="review-body-footer">${reviewSources(r)}<a class="textlink" href="${esc(routePath('review',r.id))}" data-act="review" data-id="${esc(r.id)}">單篇心得 ↗</a><button type="button" class="collapse-review" data-act="collapse-review">收合 ↑</button></div></div></details></article>`}
 function renderReview(){const r=reviewById(current);if(r&&reviewTargets(r).length>1){root.innerHTML=`<div class="reading-wrap"><button class="back" data-act="nav" data-id="courses">‹ 返回課程列表</button><article class="panel review-full"><h1>多組課程與教師心得</h1><div class="review-detail-meta">${reviewMeta(r)}${reviewEditButton(r)}</div>${r.content?`<p class="review-content">${esc(r.content)}</p>`:''}${targetFooter(r)}${reviewSources(r)}</article></div>`;return}if(!r||!reviewTargets(r).length){root.innerHTML='<div class="empty"><p>找不到這則心得。</p><button class="btn" data-act="nav" data-id="courses">返回課程列表</button></div>';return}const c=courseById(r.course_id),names=linkedNames(r);if(!c&&!names.length){navigate('courses');return}if(!c){root.innerHTML=`<div class="reading-wrap"><button class="back" data-act="teacher" data-id="${esc(names[0])}">‹ 返回 ${esc(teacherDisplay(names[0]))} 的心得</button><article class="panel review-full"><h1>教師心得（未指定課程）</h1><p class="muted">${esc(names.map(teacherDisplay).join('、'))}</p><div class="review-detail-meta">${reviewMeta(r)}${reviewEditButton(r)}</div>${metrics(r)}${r.content?`<p class="review-content">${esc(r.content)}</p>`:''}${reviewSources(r)}</article></div>`;return}root.innerHTML=`<div class="reading-wrap"><button class="back" data-act="course" data-id="${esc(c.id)}">‹ 返回 ${esc(c.name)} 的心得</button><article class="panel review-full"><h1>${esc(c.name)}</h1>${c.teacher?`<p class="muted">${detailTeacherLink(c.teacher)}</p>`:''}<div class="review-detail-meta">${reviewMeta(r)}${reviewEditButton(r)}</div>${metrics(r)}${r.content?`<p class="review-content">${esc(r.content)}</p>`:''}${reviewSources(r)}</article></div>`}
 function questionEditButton(q){return db.reply_edit_enabled===true?`<button type="button" class="reply-edit-btn question-edit-btn" data-act="edit-question" data-id="${esc(q.id)}">編輯</button>`:''}
-function questionCard(q){const c=courseById(q.course_id),id=esc(q.id);return `<article class="feed-row question-feed-card"><button type="button" class="feed-open" data-act="question" data-id="${id}"><div class="feed-meta"><span class="feed-topic">選課請益</span>${c?`<span>${esc(courseText(c))}</span>`:''}<span>${fmtDate(q.created_at)}</span></div><h3>${esc(q.title)}</h3>${q.content?`<p class="feed-snippet">${esc(q.content)}</p>`:''}</button><div class="feed-meta question-card-foot"><button type="button" class="reply-label feed-read-comments" data-act="question" data-id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8.6 8.6 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>${answersFor(q.id).length} 則留言</button>${questionEditButton(q)}<button type="button" class="thread-comment-btn" data-act="compose-reply" data-id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8.6 8.6 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>留言</button></div></article>`}
+function questionCard(q){const c=courseById(q.course_id),id=esc(q.id);return `<article class="feed-row question-feed-card"><a class="feed-open" href="${esc(routePath('question',q.id))}" data-act="question" data-id="${id}"><div class="feed-meta"><span class="feed-topic">選課請益</span>${c?`<span>${esc(courseText(c))}</span>`:''}<span>${fmtDate(q.created_at)}</span></div><h3>${esc(q.title)}</h3>${q.content?`<p class="feed-snippet" data-nosnippet>${esc(String(q.content).slice(0,180))}</p>`:''}</a><div class="feed-meta question-card-foot"><button type="button" class="reply-label feed-read-comments" data-act="question" data-id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8.6 8.6 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>${answersFor(q.id).length} 則留言</button>${questionEditButton(q)}<button type="button" class="thread-comment-btn" data-act="compose-reply" data-id="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8.6 8.6 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>留言</button></div></article>`}
 function renderCourse(){const c=courseById(current);if(!c){navigate('courses');return}const rr=ordered(reviewsFor(c.id));root.innerHTML=`<div class="reading-wrap">${teacherReturnButton('courses')}<div class="detail-head"><div class="heading"><div><h1>${esc(c.name)}</h1><div class="meta">${c.teacher?detailTeacherLink(c.teacher)+' · ':''}${rr.length} 則心得</div></div><button class="btn primary" data-act="post" data-id="${esc(c.id)}">＋ 分享心得</button></div></div><section class="panel review-list"><div class="panel-heading"><h2>修課心得</h2><span class="muted smalltext">${rr.length} 則</span></div>${rr.length?rr.map(reviewCard).join(''):'<div class="empty" style="margin-top:12px">目前尚無心得</div>'}</section></div>`}
 function questionList(){const items=ordered(db.questions.filter(q=>contains([courseText(courseById(q.course_id)),q.title,q.content].join(' '),query)));return items.length?items.map(questionCard).join(''):`<div class="empty"><h3>${query?'找不到相關請益':'目前尚無請益貼文'}</h3><p>${query?'試試其他關鍵字。':'可以直接提出選課問題，無須先選擇課程。'}</p>${query?'':'<button class="btn ask-btn" data-act="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8 8 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>請益!!</button>'}</div>`}
 function renderQuestions(){root.innerHTML=`<div class="feed-wrap"><div class="heading"><h1>最新消息(請益)</h1>${searchBox('搜尋請益標題或內文')}</div><div class="feed-toolbar"><span class="muted smalltext">${db.questions.length} 篇請益</span><button class="btn ask-btn" data-act="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.9 7.9 0 0 1-8.2 7.7 8.6 8.6 0 0 1-3.1-.6L4 20l1.5-4.4A7.4 7.4 0 0 1 4 11.5a8 8 0 0 1 8-7.7 8 8 0 0 1 8 7.7Z"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01"/></svg>請益!!</button></div><div id="list">${questionList()}</div></div>`}
@@ -221,7 +256,7 @@ function standaloneReviewData(form){
   if(!String(content||'').trim()&&!targets.some(t=>['recommendation','cool','sweet','grade'].some(k=>t[k]!=null)))throw Error('請填寫心得或修課資訊。');
   return {targets,content,source_url};
 }
-function formTail(label){return `<div class="formhint">請避免人身攻擊、私人資料及未經查證的指控。投稿內容可能立即公開。</div><div class="error" role="alert"></div><div class="form-actions"><button type="submit" class="btn primary">${label}</button></div>`}
+function formTail(label){return `<div class="formhint">請避免人身攻擊、私人資料及未經查證的指控。投稿內容可能立即公開，並可能被 Google 等搜尋引擎收錄。</div><div class="error" role="alert"></div><div class="form-actions"><button type="submit" class="btn primary">${label}</button></div>`}
 function openForm(kind,c,r=null){
   $('modal-title').textContent=kind==='review'?'分享心得':'發表請益';
   $('modal-body').innerHTML=`<form data-kind="${kind}">${kind==='review'?`${targetEditor(editorSelections(r,c),false,!!r)}<div class="form-section"><div class="form-field"><label for="review-content">心得文字 ${optional()}</label><textarea class="field" id="review-content" name="content" maxlength="10000" rows="5" placeholder="自由分享修課經驗或對教師的心得。">${esc(r?.content)}</textarea><div class="formhint">心得文字、涼度、甜度、推薦程度、成績至少提供一項即可。</div></div>${sourceField(r||{})}</div>`:`<div class="form-field"><label for="q-title">標題 *</label><input id="q-title" class="field" name="title" maxlength="150" required placeholder="例如：想請問有推薦的通識課嗎？"></div><div class="form-field"><label for="q-body">內文 ${optional()}</label><textarea id="q-body" class="field" name="content" maxlength="10000" rows="6" placeholder="描述你的選課問題…"></textarea></div>`}${formTail(kind==='review'?'送出心得':'發表請益')}</form>`;
@@ -382,6 +417,6 @@ document.addEventListener('submit',submit);document.addEventListener('input',e=>
 
 
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-window.addEventListener('hashchange',()=>{if(db)readRoute()});
-window.addEventListener('popstate',()=>{if(db)readRoute()});
+window.addEventListener('hashchange',()=>{if(online||loadError)readRoute()});
+window.addEventListener('popstate',()=>{if(online||loadError)readRoute()});
 load();
