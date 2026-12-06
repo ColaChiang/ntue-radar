@@ -40,7 +40,7 @@ export function createCourseAutocomplete(getCourses) {
     syncTeacherSuffix(input);
     const wrap=input.closest('.ac-wrap'), popup=wrap.querySelector('.ac-popup'), list=wrap.querySelector('.ac-options'), hint=wrap.querySelector('.ac-hint');
     closeOthers(wrap);
-    const key=input.dataset.acKey, other=input.form?.elements.namedItem(key==='name'?'teacher':'name')?.value || '';
+    const key=input.dataset.acKey, scope=input.closest('[data-review-target]')||input.form, other=scope?.querySelector('[name="'+(key==='name'?'teacher':'name')+'"]')?.value || '';
     const matches=candidates(key,all?'':input.value,other), total=candidates(key,'',other).length;
     list.replaceChildren();
     for (const [i,c] of matches.slice(0,50).entries()) {

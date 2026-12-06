@@ -292,3 +292,18 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .detail-teacher-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 .detail-teacher-link:hover{color:var(--ink)}
 .detail-teacher-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+
+/* One compact course/teacher pair by default; additional pairs are opt-in. */
+.target-editor,.target-list{display:flex;flex-direction:column;gap:12px;min-width:0}
+.review-target{min-width:0;display:flex;flex-direction:column;gap:10px}
+.target-list:has(>.review-target:nth-child(2))>.review-target{padding:13px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.target-group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink)}
+.review-target:only-child>.target-group-head{display:none}
+.target-remove{color:var(--muted);padding:4px 8px;font-size:12px}
+.target-add{align-self:flex-start;border:1px dashed #bbb2e7;color:var(--accent);background:#fff}
+.target-add:hover{background:var(--soft)}
+.target-add[hidden],.target-remove[hidden],.target-extras[hidden]{display:none!important}
+.target-extras{border:0;padding:0;margin:0;min-width:0}
+.answer-target-group+.answer-target-group{margin-top:8px;padding-top:6px;border-top:1px solid #efedf3}
+.answer-target-group .metrics{margin-top:7px}
+@media(max-width:760px){.target-list:has(>.review-target:nth-child(2))>.review-target{padding:10px}}
