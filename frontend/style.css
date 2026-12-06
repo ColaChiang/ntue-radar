@@ -343,3 +343,21 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
     font-size: 16px;
   }
 }
+
+/* Keep the course and teacher detail headings beside their share buttons on mobile. */
+@media (max-width: 760px) {
+  .detail-head > .heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .detail-head > .heading > div:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .detail-head > .heading > .btn {
+    flex-shrink: 0;
+    margin: 0;
+  }
+}
