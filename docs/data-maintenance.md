@@ -52,6 +52,6 @@ ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_additional_targets CHECK (
 );
 ```
 
-## 開發者小記
+## 關於NTUE+
 
 執行 `migrations/005_developer_note.sql` 後，文章與上傳圖片儲存在資料庫，原始三張圖片則由網站自身提供。正式版已關閉公開編輯功能，`reply_edits_enabled()` 固定回傳 `False`，不影響匿名投稿。若需更正歷史資料或小記，請由站長透過受保護的資料庫管理工具處理。

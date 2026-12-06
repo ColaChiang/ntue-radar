@@ -16,7 +16,7 @@ function article(content,images){
 }
 export function renderNote(root,fallback){
   const data=saved||{content:fallback,images:{}};
-  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>開發者小記</h1>'+(editEnabled?'<button type="button" class="btn small" id="developer-note-edit">編輯小記</button>':'')+'</div><article class="panel developer-note"><div class="developer-note-body">'+article(data.content,data.images||{})+'</div></article></div>';
+  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1>'+(editEnabled?'<button type="button" class="btn small" id="developer-note-edit">編輯</button>':'')+'</div><article class="panel developer-note"><div class="developer-note-body">'+article(data.content,data.images||{})+'</div></article></div>';
   const editButton=root.querySelector('#developer-note-edit');if(editButton)editButton.onclick=()=>editNote(root,fallback);
 }
 export async function loadNote(root,fallback){
@@ -30,7 +30,7 @@ export async function editNote(root,fallback){
   if(!root.querySelector('.developer-notes')||!editEnabled)return;
   const data=saved||{content:fallback,images:{}};
   let images={...(data.images||{})};
-  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>編輯開發者小記</h1></div><section class="panel developer-note"><form id="developer-note-form"><label for="note-content">文章內容（支援 ##、### 標題及圖片標記）</label><textarea id="note-content" class="field note-editor-text" rows="23" maxlength="25000" required></textarea><p class="muted smalltext">將游標放在想插入圖片的位置，再選擇圖片。原本圖片標記可自由移動或刪除。</p><label class="btn note-upload">插入圖片<input id="note-image" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><div class="error" role="alert"></div><div class="note-actions"><button type="button" class="btn" id="note-cancel">取消</button><button type="button" class="btn" id="note-preview">預覽</button><button class="btn primary" type="submit">儲存並發布</button></div></form><div id="note-preview-body" class="developer-note-body" hidden></div></section></div>';
+  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>編輯關於NTUE+</h1></div><section class="panel developer-note"><form id="developer-note-form"><label for="note-content">文章內容（支援 ##、### 標題及圖片標記）</label><textarea id="note-content" class="field note-editor-text" rows="23" maxlength="25000" required></textarea><p class="muted smalltext">將游標放在想插入圖片的位置，再選擇圖片。原本圖片標記可自由移動或刪除。</p><label class="btn note-upload">插入圖片<input id="note-image" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><div class="error" role="alert"></div><div class="note-actions"><button type="button" class="btn" id="note-cancel">取消</button><button type="button" class="btn" id="note-preview">預覽</button><button class="btn primary" type="submit">儲存並發布</button></div></form><div id="note-preview-body" class="developer-note-body" hidden></div></section></div>';
   const form=root.querySelector('#developer-note-form'),input=form.querySelector('#note-content'),error=form.querySelector('.error'),upload=form.querySelector('#note-image'),preview=root.querySelector('#note-preview-body');
   input.value=data.content;
   root.querySelector('#note-cancel').onclick=()=>renderNote(root,fallback);

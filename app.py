@@ -318,7 +318,7 @@ def read_developer_note():
 @app.put("/api/developer-note")
 def update_developer_note(body: DeveloperNoteEdit, request: Request):
     if not developer_note_edits_enabled():
-        raise HTTPException(403, "開發者小記編輯功能已關閉。")
+        raise HTTPException(403, "關於NTUE+編輯功能已關閉。")
     write_guard(request)
     if not body.content.strip():
         raise HTTPException(422, "文章不得空白。")

@@ -12,7 +12,7 @@ SITE = os.getenv('SEO_SITE_URL', 'https://ntue-one-for-all.vercel.app').rstrip('
 NAME = '國北選課沒地雷Plus+'
 HOME_TITLE = '國北選課沒地雷Plus｜國北教大修課心得與選課建議｜NTUE+'
 HOME_DESC = '大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！'
-NOTE_DESC = 'NTUE+（國北選課沒地雷Plus+）的開發者小記，分享網站的誕生、匿名心得機制及開發理念。'
+NOTE_DESC = '認識 NTUE+（國北選課沒地雷Plus+），了解網站的誕生、匿名心得機制及開發理念。'
 LAUNCH = datetime(2026, 12, 4, 16, tzinfo=timezone.utc)
 LEGACY_SOURCE = re.compile(r'(?:facebook\.com|fb\.com|fb\.watch|fb\.me)', re.I)
 
@@ -228,7 +228,7 @@ def note_body(data, root):
                 blocks.append(f'<p class="muted">圖片無法顯示：{h(image[1])}</p>')
         else:
             blocks.append(f'<p>{inline(line)}</p>')
-    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>開發者小記</h1></div><article class="panel developer-note"><div class="developer-note-body">' + ''.join(blocks) + '</div></article></div>'
+    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1></div><article class="panel developer-note"><div class="developer-note-body">' + ''.join(blocks) + '</div></article></div>'
 
 
 def breadcrumb_items(pages, kind, ident=None):
@@ -259,7 +259,7 @@ def breadcrumb_items(pages, kind, ident=None):
             items.append(('courses', None, '課程心得'))
         items.append((kind, ident, '單篇心得'))
     else:
-        items.append((kind, None, {'courses': '課程心得', 'teachers': '教師索引', 'developer-notes': '開發者小記'}[kind]))
+        items.append((kind, None, {'courses': '課程心得', 'teachers': '教師索引', 'developer-notes': '關於NTUE+'}[kind]))
     return items
 
 
@@ -314,7 +314,7 @@ def register_seo_routes(app, root, public_state, read_note):
         except SQLAlchemyError:
             return HTMLResponse(template, status_code=503, headers={'Retry-After': '60', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store'})
         if kind == 'developer-notes':
-            result = ('開發者小記｜' + NAME, NOTE_DESC, note_body(note, root))
+            result = ('關於NTUE+｜' + NAME, NOTE_DESC, note_body(note, root))
         elif kind in ('questions', 'courses', 'teachers'):
             result = pages.listing(kind)
         else:

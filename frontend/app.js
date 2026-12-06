@@ -1,6 +1,6 @@
 import {api} from './api.js?v=edit3';
 import {defaultDeveloperNote} from './developer-notes.js?v=3';
-import {renderNote, loadNote} from './developer-note-editor.js?v=2';
+import {renderNote, loadNote} from './developer-note-editor.js?v=3';
 import {createCourseAutocomplete,teacherDisplay} from './autocomplete.js?v=multi-target-1';
 'use strict';
 const $=id=>document.getElementById(id), root=$('main');
@@ -48,7 +48,7 @@ function breadcrumbItems(){
     else if(name)items.push(['teachers',null,'教師索引'],['teacher',name,teacherDisplay(name)]);
     else items.push(['courses',null,'課程心得']);
     items.push([nav,current,'單篇心得']);
-  }else{const label=({'courses':'課程心得','teachers':'教師索引','developer-notes':'開發者小記'})[nav];if(!label)return [];items.push([nav,null,label]);}
+  }else{const label=({'courses':'課程心得','teachers':'教師索引','developer-notes':'關於NTUE+'})[nav];if(!label)return [];items.push([nav,null,label]);}
   return items;
 }
 function renderBreadcrumbs(){
@@ -113,7 +113,7 @@ function updateRouteMetadata(){
   let title=homeTitle,description='大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！';
   if(nav==='courses')title='國北教大課程心得｜'+suffix;
   else if(nav==='teachers')title='國北教大教師索引｜'+suffix;
-  else if(nav==='developer-notes'){title='開發者小記｜'+suffix;description='NTUE+（國北選課沒地雷Plus+）的開發者小記，分享網站的誕生、匿名心得機制及開發理念。';}
+  else if(nav==='developer-notes'){title='關於NTUE+｜'+suffix;description='認識 NTUE+（國北選課沒地雷Plus+），了解網站的誕生、匿名心得機制及開發理念。';}
   else if(nav==='question'){const q=questionById(current);if(q){title=q.title+'｜'+suffix;description=clean(q.content||q.title)}}
   else if(nav==='course'){const c=courseById(current);if(c){title=courseText(c)+'｜國北教大修課心得｜'+suffix;description=clean(reviewsFor(c.id).find(r=>r.content)?.content||courseText(c)+'的修課心得')}}
   else if(nav==='teacher'){title=teacherDisplay(current)+'｜國北教大教師評價｜'+suffix;description=clean(teacherNotesFor(current).find(r=>r.content)?.content||teacherDisplay(current)+'的課程與教師心得')}
