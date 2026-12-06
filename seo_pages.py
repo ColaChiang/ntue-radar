@@ -10,8 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 SITE = os.getenv('SEO_SITE_URL', 'https://ntue-one-for-all.vercel.app').rstrip('/')
 NAME = '國北選課沒地雷Plus+'
-HOME_TITLE = NAME + '｜國北教大修課心得與選課建議'
-HOME_DESC = '國立臺北教育大學（NTUE）非官方選課心得分享平台，查詢課程、教師評價、修課心得與選課請益。'
+HOME_TITLE = NAME + '｜國北教大修課心得與選課建議｜NTUE+'
+HOME_DESC = 'NTUE+（國北選課沒地雷Plus+）是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台，提供課程心得、教師評價、通識課推薦、涼度、甜度及選課請益。'
 LAUNCH = datetime(2026, 12, 4, 16, tzinfo=timezone.utc)
 LEGACY_SOURCE = re.compile(r'(?:facebook\.com|fb\.com|fb\.watch|fb\.me)', re.I)
 

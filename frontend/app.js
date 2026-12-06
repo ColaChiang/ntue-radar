@@ -78,9 +78,9 @@ function readRoute(){
 }
 function updateRouteMetadata(){
   if(loadError)return;
-  const suffix='國北選課沒地雷Plus+',homeTitle=suffix+'｜國北教大修課心得與選課建議';
+  const suffix='國北選課沒地雷Plus+',homeTitle=suffix+'｜國北教大修課心得與選課建議｜NTUE+';
   const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,155);
-  let title=homeTitle,description='國立臺北教育大學（NTUE）非官方選課心得分享平台，查詢課程、教師評價、修課心得與選課請益。';
+  let title=homeTitle,description='NTUE+（國北選課沒地雷Plus+）是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台，提供課程心得、教師評價、通識課推薦、涼度、甜度及選課請益。';
   if(nav==='courses')title='國北教大課程心得｜'+suffix;
   else if(nav==='teachers')title='國北教大教師索引｜'+suffix;
   else if(nav==='developer-notes')title='開發者小記｜'+suffix;
