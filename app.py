@@ -59,6 +59,7 @@ reviews = Table("reviews", metadata,
     Column("course_id", String(32), ForeignKey("courses.id"), nullable=True, index=True),
     Column("question_id", String(32), ForeignKey("questions.id"), index=True),
     Column("teacher_names", JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")),
+    Column("reply_order", Integer),
     Column("year", String(160)), Column("content", Text),
     Column("cool", Integer), Column("sweet", Integer), Column("recommendation", Integer),
     Column("grade", String(10)), Column("source_url", String(2048)),
@@ -67,7 +68,8 @@ reviews = Table("reviews", metadata,
     CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"),
     CheckConstraint("recommendation BETWEEN 1 AND 5", name="ck_reviews_recommendation"),
     CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"),
-    CheckConstraint("teacher_names IS NULL OR (course_id IS NULL AND question_id IS NOT NULL)", name="ck_reviews_teacher_only"))
+    CheckConstraint("teacher_names IS NULL OR (course_id IS NULL AND question_id IS NOT NULL)", name="ck_reviews_teacher_only"),
+    CheckConstraint("reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL)", name="ck_reviews_reply_order"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
@@ -207,6 +209,7 @@ def state():
         for r in rs:
             r.setdefault("recommendation", None)
             r.setdefault("teacher_names", None)
+            r.setdefault("reply_order", None)
         qids = {q["id"] for q in qs}
         rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
         comments = [r for r in rs if r["course_id"] is None]
