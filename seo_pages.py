@@ -157,7 +157,7 @@ class PublicPages:
             for q in self.questions.values():
                 snippet = text(q.get('content'), 180)
                 cards.append(f'<article class="feed-row"><h3>{link("question", q["id"], q["title"])}</h3><p class="feed-snippet" data-nosnippet>{h(snippet)}</p><span class="muted smalltext">{len(self.by_question[q["id"]])} 則留言</span></article>')
-            return HOME_TITLE, HOME_DESC, f'<div class="feed-wrap"><h1>{title}</h1><div class="home-intro"><strong>NTUE+</strong><p>{h(HOME_DESC)}</p></div><div data-nosnippet>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
+            return HOME_TITLE, HOME_DESC, f'<div class="feed-wrap"><h1>{title}</h1><div data-nosnippet>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
         if kind == 'courses':
             cards = [f'<article class="card"><h3>{link("course", c["id"], c["name"])}</h3><p>{link("teacher", teacher_key(c.get("teacher")), teacher_label(teacher_key(c.get("teacher"))))}</p><p class="muted smalltext">{len(self.by_course[c["id"]])} 則心得</p></article>' for c in self.courses.values()]
             return '國北教大課程心得｜' + NAME, '搜尋國北教大各門課程的修課心得與教師評價。', '<h1>課程心得</h1><div class="grid">' + ''.join(cards) + '</div>'
