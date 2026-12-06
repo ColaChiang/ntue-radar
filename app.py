@@ -67,8 +67,8 @@ reviews = Table("reviews", metadata,
     Column("status", String(16), nullable=False, default="pending"),
     CheckConstraint("cool BETWEEN 1 AND 5"), CheckConstraint("sweet BETWEEN 1 AND 5"),
     CheckConstraint("recommendation BETWEEN 1 AND 5", name="ck_reviews_recommendation"),
-    CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL", name="ck_reviews_course_or_question"),
-    CheckConstraint("teacher_names IS NULL OR (course_id IS NULL AND question_id IS NOT NULL)", name="ck_reviews_teacher_only"),
+    CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL OR teacher_names IS NOT NULL", name="ck_reviews_course_or_question"),
+    CheckConstraint("teacher_names IS NULL OR course_id IS NULL", name="ck_reviews_teacher_only"),
     CheckConstraint("reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL)", name="ck_reviews_reply_order"))
 app = FastAPI(title="NTUE Radar")
 def init():
@@ -142,7 +142,7 @@ class CasualComment(BaseModel):
         return v
 
 class Review(BaseModel):
-    name: Annotated[str, Field(min_length=1, max_length=160)]
+    name: Annotated[str | None, Field(max_length=160)] = None
     teacher: Annotated[str | None, Field(max_length=160)] = None
     year: Annotated[str | None, Field(max_length=160)] = None
     content: Annotated[str | None, Field(max_length=10000)] = None
@@ -154,8 +154,8 @@ class Review(BaseModel):
     @field_validator("name")
     @classmethod
     def name_valid(cls, v):
-        if not v.strip(): raise ValueError("課程名稱不得空白")
-        return v.strip()
+        name = (v or "").strip()
+        return None if name in ("", "教師心得（未指定課程）", "教師心得(未指定課程)") else name
     @field_validator("source_url")
     @classmethod
     def url_valid(cls, v):
@@ -170,7 +170,8 @@ class LinkedReply(Review):
     @field_validator("name")
     @classmethod
     def name_valid(cls, v):
-        return (v or "").strip() or None
+        name = (v or "").strip()
+        return None if name in ("", "教師心得（未指定課程）", "教師心得(未指定課程)") else name
 
 def get_course(conn, name, teacher):
     teacher = (teacher or "").strip()
@@ -228,10 +229,8 @@ def question(body: Question, request: Request):
 
 def save_review(body, qid=None):
     name = (body.name or "").strip()
-    names = linked_teachers(body.teacher, getattr(body, "teachers", None), name) if qid else []
+    names = linked_teachers(body.teacher, getattr(body, "teachers", None), name) if qid or not name else []
     teacher = names[0] if names else (body.teacher or "").strip()
-    if not qid and not name:
-        raise HTTPException(422, "請填寫課程名稱。")
     if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.recommendation,body.grade))):
         raise HTTPException(422,"請填寫心得或修課資訊；留言必須包含文字。")
     with engine.begin() as conn:
@@ -243,15 +242,16 @@ def save_review(body, qid=None):
             if "teacher_names" not in available:
                 raise HTTPException(503, "教師心得尚未啟用。")
             values["teacher_names"] = names
-            for key in ("year", "cool", "sweet", "grade", "recommendation"):
-                values.pop(key, None)
+            if qid:
+                for key in ("year", "cool", "sweet", "grade", "recommendation"):
+                    values.pop(key, None)
             cid = None
         else:
-            if body.recommendation is None:
-                values.pop("recommendation", None)
-            elif "recommendation" not in available:
-                raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
             cid = get_course(conn, name, teacher)
+        if values.get("recommendation") is None:
+            values.pop("recommendation", None)
+        elif "recommendation" not in available:
+            raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
         rid=uid()
         conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**values))
     return {"id":rid,"course_id":cid,"status":status()}

@@ -15,3 +15,23 @@ ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS reply_order integer
 ```
 
 舊資料庫尚未更新時，API 仍可讀取既有資料並以時間排序；新建本機資料庫包含此欄位。
+
+## 獨立教師心得
+
+分享心得時課名可留白；未指定課名時至少填寫一位教師。獨立教師心得使用 `course_id = NULL`、`question_id = NULL`、`teacher_names` 保存，與請益中的未指定課程教師心得一起顯示在教師索引。不會計成一門課程。獨立心得原有修課資訊、評分及參考網址仍保留。
+
+部署前，現有 Supabase 資料庫需要更新檢查條件（新資料庫已由模型包含相應條件）：
+
+```sql
+-- Permit independent teacher-only reviews. Existing review rows and privileges are preserved.
+BEGIN;
+ALTER TABLE public.reviews DROP CONSTRAINT IF EXISTS ck_reviews_course_or_question;
+ALTER TABLE public.reviews DROP CONSTRAINT IF EXISTS ck_reviews_teacher_only;
+ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_course_or_question
+  CHECK (course_id IS NOT NULL OR question_id IS NOT NULL OR teacher_names IS NOT NULL);
+ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_teacher_only
+  CHECK (CASE WHEN teacher_names IS NULL THEN true
+              WHEN jsonb_typeof(teacher_names) <> 'array' THEN false
+              ELSE course_id IS NULL AND jsonb_array_length(teacher_names) BETWEEN 1 AND 20 END);
+COMMIT;
+```

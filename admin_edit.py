@@ -57,6 +57,8 @@ def register_reply_edit_routes(app, engine, questions, reviews, get_course, revi
         write_guard(request)
         recommend = body.reply_type == "recommend"
         name = (body.name or "").strip()
+        if name in ("教師心得（未指定課程）", "教師心得(未指定課程)"):
+            name = ""
         names = linked_teachers(body.teacher, body.teachers, name) if recommend else []
         teacher = names[0] if names else ""
         with engine.begin() as conn:
@@ -112,20 +114,30 @@ def register_review_edit_routes(app, engine, reviews, review_model, get_course, 
             target = conn.execute(
                 select(reviews.c.id, reviews.c.status)
                 .where(reviews.c.id == rid, reviews.c.question_id.is_(None),
-                       reviews.c.course_id.is_not(None), reviews.c.status == "published")
+                       reviews.c.status == "published")
                 .with_for_update()
             ).mappings().one_or_none()
             if target is None:
-                raise HTTPException(404, "找不到這則公開的獨立課程心得。")
+                raise HTTPException(404, "找不到這則公開的獨立心得。")
             values = body.model_dump(exclude={"name", "teacher"})
             values["year"] = (body.year or "").strip() or None
             if "source_url" not in body.model_fields_set:
                 values.pop("source_url", None)
-            if "recommendation" not in review_columns(conn):
+            available = review_columns(conn)
+            if "recommendation" not in available:
                 if body.recommendation is not None:
                     raise HTTPException(503, "推薦程度欄位尚未啟用。")
                 values.pop("recommendation", None)
-            values["course_id"] = get_course(conn, body.name, body.teacher)
+            name = (body.name or "").strip()
+            if not name:
+                if "teacher_names" not in available:
+                    raise HTTPException(503, "教師心得尚未啟用。")
+                values["teacher_names"] = linked_teachers(body.teacher, None, "")
+                values["course_id"] = None
+            else:
+                if "teacher_names" in available:
+                    values["teacher_names"] = None
+                values["course_id"] = get_course(conn, name, body.teacher)
             # Preserve the original id, created_at, question_id, and status.
             conn.execute(update(reviews).where(reviews.c.id == rid).values(**values))
         response.headers["Cache-Control"] = "no-store"
