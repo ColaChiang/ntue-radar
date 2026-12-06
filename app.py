@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 from sqlalchemy.dialects.postgresql import JSONB
-from admin_edit import register_reply_edit_routes, register_review_edit_routes, register_question_edit_routes, reply_edits_enabled, linked_teachers
+from admin_edit import register_reply_edit_routes, register_review_edit_routes, register_question_edit_routes, reply_edits_enabled, ReviewTarget, resolve_review_targets, review_has_data
 
 ROOT = Path(__file__).resolve().parent
 VERCEL = os.getenv("VERCEL") == "1"
@@ -60,6 +60,7 @@ reviews = Table("reviews", metadata,
     Column("question_id", String(32), ForeignKey("questions.id"), index=True),
     Column("teacher_names", JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")),
     Column("reply_order", Integer),
+    Column("additional_targets", JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")),
     Column("year", String(160)), Column("content", Text),
     Column("cool", Integer), Column("sweet", Integer), Column("recommendation", Integer),
     Column("grade", String(10)), Column("source_url", String(2048)),
@@ -69,7 +70,8 @@ reviews = Table("reviews", metadata,
     CheckConstraint("recommendation BETWEEN 1 AND 5", name="ck_reviews_recommendation"),
     CheckConstraint("course_id IS NOT NULL OR question_id IS NOT NULL OR teacher_names IS NOT NULL", name="ck_reviews_course_or_question"),
     CheckConstraint("teacher_names IS NULL OR course_id IS NULL", name="ck_reviews_teacher_only"),
-    CheckConstraint("reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL)", name="ck_reviews_reply_order"))
+    CheckConstraint("reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL)", name="ck_reviews_reply_order"),
+    CheckConstraint("additional_targets IS NULL OR course_id IS NOT NULL OR teacher_names IS NOT NULL", name="ck_reviews_target_primary"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
@@ -141,21 +143,11 @@ class CasualComment(BaseModel):
             raise ValueError("請提供 HTTP 或 HTTPS 網址")
         return v
 
-class Review(BaseModel):
-    name: Annotated[str | None, Field(max_length=160)] = None
-    teacher: Annotated[str | None, Field(max_length=160)] = None
-    year: Annotated[str | None, Field(max_length=160)] = None
+class Review(ReviewTarget):
     content: Annotated[str | None, Field(max_length=10000)] = None
-    cool: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
-    sweet: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
-    recommendation: Annotated[int | None, Field(ge=1, le=5, strict=True)] = None
-    grade: Literal["0–59","60–69","70–79","80–84","85–89","90–95","96–100"] | None = None
     source_url: Annotated[str | None, Field(max_length=2048)] = None
-    @field_validator("name")
-    @classmethod
-    def name_valid(cls, v):
-        name = (v or "").strip()
-        return None if name in ("", "教師心得（未指定課程）", "教師心得(未指定課程)") else name
+    targets: Annotated[list[ReviewTarget] | None, Field(min_length=1, max_length=20)] = None
+
     @field_validator("source_url")
     @classmethod
     def url_valid(cls, v):
@@ -163,15 +155,10 @@ class Review(BaseModel):
             raise ValueError("請提供 HTTP 或 HTTPS 網址")
         return v
 
+
 class LinkedReply(Review):
-    name: Annotated[str | None, Field(max_length=160)] = None
     teachers: Annotated[list[Annotated[str, Field(max_length=160)]] | None, Field(max_length=20)] = None
 
-    @field_validator("name")
-    @classmethod
-    def name_valid(cls, v):
-        name = (v or "").strip()
-        return None if name in ("", "教師心得（未指定課程）", "教師心得(未指定課程)") else name
 
 def get_course(conn, name, teacher):
     teacher = (teacher or "").strip()
@@ -211,13 +198,17 @@ def state():
             r.setdefault("recommendation", None)
             r.setdefault("teacher_names", None)
             r.setdefault("reply_order", None)
+            r.setdefault("additional_targets", None)
         qids = {q["id"] for q in qs}
         rs = [r for r in rs if r["question_id"] is None or r["question_id"] in qids]
         comments = [r for r in rs if r["course_id"] is None]
         rs = [r for r in rs if r["course_id"] is not None]
         ids = {r["course_id"] for r in rs}
+        ids.update(t["course_id"] for r in [*rs, *comments]
+                   for t in (r["additional_targets"] or [])
+                   if isinstance(t, dict) and t.get("course_id"))
         cs = [dict(r) for r in conn.execute(select(courses).where(courses.c.id.in_(ids)).order_by(courses.c.name)).mappings()]
-    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments,"reply_edit_enabled":reply_edits_enabled() and writes_enabled(),"teacher_only_enabled":"teacher_names" in available}
+    return {"courses":cs,"questions":qs,"reviews":rs,"comments":comments,"reply_edit_enabled":reply_edits_enabled() and writes_enabled(),"teacher_only_enabled":"teacher_names" in available,"multi_target_enabled":"additional_targets" in available}
 
 @app.post("/api/questions",status_code=201)
 def question(body: Question, request: Request):
@@ -228,33 +219,18 @@ def question(body: Question, request: Request):
     return {"id":qid,"status":status()}
 
 def save_review(body, qid=None):
-    name = (body.name or "").strip()
-    names = linked_teachers(body.teacher, getattr(body, "teachers", None), name) if qid or not name else []
-    teacher = names[0] if names else (body.teacher or "").strip()
-    if not (body.content and body.content.strip()) and (qid or not any(v is not None for v in (body.cool,body.sweet,body.recommendation,body.grade))):
-        raise HTTPException(422,"請填寫心得或修課資訊；留言必須包含文字。")
+    if (qid and not (body.content and body.content.strip())) or not review_has_data(body):
+        raise HTTPException(422, "請填寫心得或修課資訊；留言必須包含文字。")
     with engine.begin() as conn:
         if qid and not conn.execute(select(questions.c.id).where((questions.c.id==qid)&(questions.c.status=="published"))).scalar_one_or_none():
-            raise HTTPException(404,"找不到請益貼文。")
-        values = body.model_dump(exclude={"name","teacher","teachers"})
+            raise HTTPException(404, "找不到請益貼文。")
         available = review_columns(conn)
-        if not name:
-            if "teacher_names" not in available:
-                raise HTTPException(503, "教師心得尚未啟用。")
-            values["teacher_names"] = names
-            if qid:
-                for key in ("year", "cool", "sweet", "grade", "recommendation"):
-                    values.pop(key, None)
-            cid = None
-        else:
-            cid = get_course(conn, name, teacher)
-        if values.get("recommendation") is None:
-            values.pop("recommendation", None)
-        elif "recommendation" not in available:
-            raise HTTPException(503, "五星推薦程度尚未啟用，請管理員先執行資料庫更新。")
-        rid=uid()
-        conn.execute(insert(reviews).values(id=rid,course_id=cid,question_id=qid,created_at=now(),status=status(),**values))
-    return {"id":rid,"course_id":cid,"status":status()}
+        values = resolve_review_targets(conn, body, get_course, available, linked=bool(qid))
+        rid, visibility = uid(), status()
+        conn.execute(insert(reviews).values(id=rid, question_id=qid, created_at=now(),
+                     status=visibility, content=body.content, source_url=body.source_url, **values))
+    return {"id":rid,"course_id":values["course_id"],"status":visibility}
+
 
 @app.post("/api/reviews",status_code=201)
 def review(body: Review,request: Request):

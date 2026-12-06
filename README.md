@@ -35,3 +35,19 @@ ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_teacher_only
               ELSE course_id IS NULL AND jsonb_array_length(teacher_names) BETWEEN 1 AND 20 END);
 COMMIT;
 ```
+
+## 多組課程／教師心得
+
+每則心得仍只使用一筆 reviews 資料及同一個留言 ID。第一組課程／教師與評分沿用既有欄位，其他組存入 `additional_targets` JSON 陣列；每組各自有課程 ID 或教師姓名，以及選填的修課資訊。前端依組別收錄並呈現，請益中的留言只顯示一次。API 將檢查組數、教師、重複課程與評分，最多 20 組。舊有單組資料不需轉換。
+
+既有 Supabase 資料庫部署前執行：
+
+```sql
+ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS additional_targets jsonb;
+ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_additional_targets CHECK (
+  CASE WHEN additional_targets IS NULL THEN true
+       WHEN jsonb_typeof(additional_targets) <> 'array' THEN false
+       ELSE (course_id IS NOT NULL OR teacher_names IS NOT NULL)
+            AND jsonb_array_length(additional_targets) BETWEEN 1 AND 19 END
+);
+```
