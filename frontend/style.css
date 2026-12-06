@@ -307,3 +307,12 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .answer-target-group+.answer-target-group{margin-top:8px;padding-top:6px;border-top:1px solid #efedf3}
 .answer-target-group .metrics{margin-top:7px}
 @media(max-width:760px){.target-list:has(>.review-target:nth-child(2))>.review-target{padding:10px}}
+
+/* Developer notes: the same reading width and quiet card treatment as discussion threads. */
+.developer-note+.developer-note{margin-top:14px}
+.developer-note-date{font-size:13px;color:var(--muted);margin-bottom:8px}
+.developer-note h2{font-size:20px;margin-bottom:12px}
+.developer-note-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;font-size:15px}
+/* The fourth navigation item needs extra room on medium desktop screens. */
+@media(min-width:1051px) and (max-width:1240px){.header{flex-wrap:wrap;gap:10px}.nav{order:3;width:100%;border-top:1px solid var(--line);padding-top:7px;flex-wrap:wrap}.header .actions{margin-left:auto}}
+@media(max-width:760px){.developer-note-body{font-size:14px}.developer-note h2{font-size:18px}}
