@@ -332,3 +332,14 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .footer{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
 .footer-meta{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-left:auto;flex-wrap:wrap}
 @media(max-width:760px){.footer{flex-direction:column;justify-content:center;text-align:center;gap:8px}.footer-meta{margin-left:0;justify-content:center;gap:12px}}
+
+/* Prevent iOS Safari from zooming in when mobile form controls receive focus. */
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select,
+  .search input,
+  .filters select {
+    font-size: 16px;
+  }
+}
