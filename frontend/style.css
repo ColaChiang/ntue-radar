@@ -327,3 +327,10 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 /* Footer visit count: compact eye icon and actual cumulative total. */
 #site-views:not([hidden]){display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #site-views svg{flex-shrink:0}
+
+/* Equal outer columns keep the visit counter at the true center of the footer. */
+.footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px 16px}
+.footer>span:first-child{grid-column:1;justify-self:start}
+.footer>#site-views{grid-column:2;justify-self:center}
+.footer>#status{grid-column:3;justify-self:end}
+@media(max-width:760px){.footer{grid-template-columns:1fr;gap:7px;text-align:center}.footer>span:first-child,.footer>#site-views,.footer>#status{grid-column:1;justify-self:center}}
