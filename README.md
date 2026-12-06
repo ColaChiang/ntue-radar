@@ -51,3 +51,7 @@ ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_additional_targets CHECK (
             AND jsonb_array_length(additional_targets) BETWEEN 1 AND 19 END
 );
 ```
+
+## 開發者小記
+
+執行 `migrations/005_developer_note.sql` 後，在 Vercel 環境變數設定 `DEVELOPER_NOTE_PASSWORD`（建議使用長隨機密碼）並重新部署。點選開發者小記頁面的「編輯小記」，可修改文字、預覽及插入圖片，輸入密碼後發布。文章與上傳圖片儲存在資料庫，原始三張圖片則由網站自身提供。不要將密碼寫入 GitHub。

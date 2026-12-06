@@ -1,5 +1,7 @@
 """Local SQLite or hosted Supabase PostgreSQL. No seed data."""
 import os
+import hmac
+import re
 from pathlib import Path
 from uuid import uuid4
 from datetime import datetime, timezone
@@ -76,6 +78,12 @@ site_stats = Table("site_stats", metadata,
     Column("id", Integer, primary_key=True),
     Column("views", BigInteger, nullable=False, default=0),
     CheckConstraint("id = 1"), CheckConstraint("views >= 0"))
+developer_note = Table("developer_note", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("content", Text, nullable=False),
+    Column("images", JSON().with_variant(JSONB(), "postgresql"), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+    CheckConstraint("id = 1"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
@@ -289,6 +297,44 @@ def casual_comment(qid: str, body: CasualComment, request: Request):
 register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard)
 register_review_edit_routes(app, engine, reviews, Review, get_course, review_columns, write_guard)
 register_question_edit_routes(app, engine, questions, QuestionEdit, write_guard)
+
+
+class DeveloperNoteEdit(BaseModel):
+    content: Annotated[str, Field(min_length=1, max_length=25000)]
+    images: Annotated[dict[str, str], Field(max_length=10)]
+    password: Annotated[str, Field(min_length=1, max_length=256)]
+
+@app.get("/api/developer-note")
+def read_developer_note():
+    with engine.connect() as conn:
+        row = conn.execute(select(developer_note.c.content, developer_note.c.images).where(developer_note.c.id == 1)).mappings().first()
+    return dict(row) if row else {"content": None, "images": {}}
+
+@app.put("/api/developer-note")
+def update_developer_note(body: DeveloperNoteEdit, request: Request):
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "來源不符。")
+    secret = os.getenv("DEVELOPER_NOTE_PASSWORD", "")
+    if not secret:
+        raise HTTPException(503, "尚未設定管理員密碼，請於 Vercel 設定 DEVELOPER_NOTE_PASSWORD。")
+    if not hmac.compare_digest(body.password.encode(), secret.encode()):
+        raise HTTPException(403, "管理員密碼錯誤。")
+    if not body.content.strip():
+        raise HTTPException(422, "文章不得空白。")
+    if sum(len(value) for value in body.images.values()) > 1500000:
+        raise HTTPException(422, "圖片總大小過大。")
+    for key, value in body.images.items():
+        if not re.fullmatch(r"image-[a-f0-9-]{36}", key) or len(value) > 400000 or not re.fullmatch(r"data:image/webp;base64,[A-Za-z0-9+/=]+", value):
+            raise HTTPException(422, "圖片格式錯誤。")
+    values = dict(content=body.content.strip(), images=body.images, updated_at=now())
+    if engine.dialect.name == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert as upsert
+    else:
+        from sqlalchemy.dialects.sqlite import insert as upsert
+    with engine.begin() as conn:
+        conn.execute(upsert(developer_note).values(id=1, **values).on_conflict_do_update(index_elements=[developer_note.c.id], set_=values))
+    return {"content": values["content"], "images": values["images"]}
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
