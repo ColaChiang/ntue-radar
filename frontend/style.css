@@ -275,3 +275,15 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .teacher-card .teacher-links{position:relative;z-index:1;pointer-events:none}
 .teacher-card .teacher-links button{position:relative;pointer-events:auto}
 .teacher-notes-panel{margin-top:16px}
+
+/* Keep the course card clickable without nesting a teacher link inside a button. */
+.course-index-card{cursor:pointer}
+.course-card-open{color:inherit;text-decoration:none}
+.course-card-open::after{content:"";position:absolute;inset:0;border-radius:inherit;cursor:pointer}
+.course-card-open:focus-visible{outline:none}
+.course-card-open:focus-visible::after{box-shadow:inset 0 0 0 2px var(--accent)}
+.card .course-teacher-link{position:relative;z-index:1;display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;color:var(--accent);font:inherit;text-decoration:none}
+.card .course-teacher-link span{text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.card .course-teacher-link svg{color:inherit}
+.card .course-teacher-link:hover{color:var(--ink)}
+.card .course-teacher-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
