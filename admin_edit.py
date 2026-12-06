@@ -1,5 +1,4 @@
 """Temporary public editing for replies and standalone course reviews."""
-import os
 from typing import Annotated, Literal
 
 from fastapi import HTTPException, Request, Response
@@ -92,7 +91,8 @@ def resolve_review_targets(conn, body, get_course, available, *, linked=False, c
                 seen_teachers.update(names)
                 item["teacher_names"] = names
             if name or not linked:
-                item.update(year=(target.year or "").strip() or None,
+                # New reviews use the server-generated created_at; ignore legacy year input.
+                item.update(year=None,
                             cool=target.cool, sweet=target.sweet,
                             recommendation=target.recommendation, grade=target.grade)
             if item["recommendation"] is not None and "recommendation" not in available:
@@ -122,9 +122,8 @@ def guard_target_edit(target, body, casual=False):
 
 
 def reply_edits_enabled():
-    # Temporary maintenance window, explicitly opened for data cleanup.
-    # Set ENABLE_REPLY_EDITS=0 and redeploy to disable all reply edits.
-    return os.getenv("ENABLE_REPLY_EDITS", "1") == "1"
+    # Public launch: hide editing independently of anonymous submission settings.
+    return False
 
 
 def register_reply_edit_routes(app, engine, questions, reviews, get_course, review_columns, write_guard):
