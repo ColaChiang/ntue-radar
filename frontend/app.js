@@ -77,10 +77,11 @@ function readRoute(){
   navigate(n,x,false);
 }
 function updateRouteMetadata(){
+  document.title='NTUE+';
   if(loadError)return;
-  const suffix='國北選課沒地雷Plus+',homeTitle=suffix+'｜國北教大修課心得與選課建議｜NTUE+';
+  const suffix='國北選課沒地雷Plus+',homeTitle='國北選課沒地雷Plus｜國北教大修課心得與選課建議｜NTUE+';
   const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,155);
-  let title=homeTitle,description='NTUE+（國北選課沒地雷Plus+）是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台，提供課程心得、教師評價、通識課推薦、涼度、甜度及選課請益。';
+  let title=homeTitle,description='大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！';
   if(nav==='courses')title='國北教大課程心得｜'+suffix;
   else if(nav==='teachers')title='國北教大教師索引｜'+suffix;
   else if(nav==='developer-notes')title='開發者小記｜'+suffix;
@@ -88,7 +89,6 @@ function updateRouteMetadata(){
   else if(nav==='course'){const c=courseById(current);if(c){title=courseText(c)+'｜國北教大修課心得｜'+suffix;description=clean(reviewsFor(c.id).find(r=>r.content)?.content||courseText(c)+'的修課心得')}}
   else if(nav==='teacher'){title=teacherDisplay(current)+'｜國北教大教師評價｜'+suffix;description=clean(teacherNotesFor(current).find(r=>r.content)?.content||teacherDisplay(current)+'的課程與教師心得')}
   else if(nav==='review'){const r=reviewById(current);if(r){const labels=reviewTargets(r).flatMap(t=>t.course_id?[courseText(courseById(t.course_id))]:targetNames(t).map(teacherDisplay)).filter(Boolean);title=(labels.join('、')||'修課心得')+'｜修課心得｜'+suffix;description=clean(r.content||title)}}
-  document.title=title;
   const canonical=document.querySelector('link[rel="canonical"]'),url=new URL(routePath(nav,current),canonical?.href||location.origin).href;
   if(canonical)canonical.href=url;
   for(const [name,value] of [['description',description],['og:title',title],['og:description',description],['og:url',url],['twitter:title',title],['twitter:description',description]]){
