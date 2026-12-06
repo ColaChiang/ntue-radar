@@ -310,9 +310,9 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 
 /* Developer notes: one static article, readable on desktop and mobile. */
 .developer-note{padding:28px 32px}
-.developer-note-body{overflow-wrap:anywhere;line-height:1.95;font-size:15px}
-.developer-note .developer-note-greeting{font-size:23px;line-height:1.55;margin:0 0 18px;font-weight:750}
-.developer-note-body h3{font-size:19px;line-height:1.5;margin:28px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
+.developer-note-body{overflow-wrap:anywhere;line-height:1.9;font-size:18px}
+.developer-note .developer-note-greeting{font-size:27px;line-height:1.55;margin:0 0 18px;font-weight:750}
+.developer-note-body h3{font-size:23px;line-height:1.5;margin:28px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
 .developer-note-body p{margin:0 0 15px}
 .developer-note-body a{color:var(--accent);overflow-wrap:anywhere}
 .developer-note-meme{margin:18px 0 22px}
@@ -320,6 +320,6 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .developer-note-body .developer-note-signature{margin:28px 0 0}
 /* The fourth navigation item needs extra room on medium desktop screens. */
 @media(min-width:1051px) and (max-width:1240px){.header{flex-wrap:wrap;gap:10px}.nav{order:3;width:100%;border-top:1px solid var(--line);padding-top:7px;flex-wrap:wrap}.header .actions{margin-left:auto}}
-@media(max-width:760px){.developer-note{padding:20px 16px}.developer-note-body{font-size:15px}.developer-note .developer-note-greeting{font-size:20px}.developer-note-body h3{font-size:17px}}
+@media(max-width:760px){.developer-note{padding:20px 16px}.developer-note-body{font-size:17px}.developer-note .developer-note-greeting{font-size:24px}.developer-note-body h3{font-size:21px}}
 
-.developer-note .developer-note-greeting{margin:0 0 4px}.developer-note .developer-note-greeting:last-of-type{margin-bottom:20px}.note-editor-text{display:block;width:100%;min-height:280px;resize:vertical;font-family:inherit;line-height:1.65}.note-upload{display:inline-block;cursor:pointer;margin:10px 0}.developer-note form>label:not(.note-upload){display:block;margin:10px 0 6px;font-weight:650}.note-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:15px}.developer-note #note-preview-body{margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+.developer-note .developer-note-greeting{margin:0 0 4px}.developer-note .developer-note-greeting:last-of-type{margin-bottom:20px}.note-editor-text{display:block;width:100%;min-height:280px;resize:vertical;font-family:inherit;font-size:17px;line-height:1.65}.note-upload{display:inline-block;cursor:pointer;margin:10px 0}.developer-note form>label:not(.note-upload){display:block;margin:10px 0 6px;font-weight:650}.note-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:15px}.developer-note #note-preview-body{margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
