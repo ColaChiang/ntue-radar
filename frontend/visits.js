@@ -6,7 +6,7 @@ if (counter) {
     if (Number.isSafeInteger(views) && views >= 0) {
       const formatted = views.toLocaleString('zh-TW');
       document.getElementById('site-views-count').textContent = formatted;
-      counter.setAttribute('aria-label', '累計瀏覽數 ' + formatted + ' 次');
+      counter.setAttribute('aria-label', '累積瀏覽數 ' + formatted + ' 次');
       counter.hidden = false;
     }
   }).catch(() => {}); // Optional metric must not block the site.
