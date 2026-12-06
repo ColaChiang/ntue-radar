@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect, JSON
+from sqlalchemy import create_engine, MetaData, Table, Column, String, Text, Integer, BigInteger, ForeignKey, UniqueConstraint, CheckConstraint, select, insert, event, inspect, JSON
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
@@ -72,9 +72,16 @@ reviews = Table("reviews", metadata,
     CheckConstraint("teacher_names IS NULL OR course_id IS NULL", name="ck_reviews_teacher_only"),
     CheckConstraint("reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL)", name="ck_reviews_reply_order"),
     CheckConstraint("additional_targets IS NULL OR course_id IS NOT NULL OR teacher_names IS NOT NULL", name="ck_reviews_target_primary"))
+site_stats = Table("site_stats", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("views", BigInteger, nullable=False, default=0),
+    CheckConstraint("id = 1"), CheckConstraint("views >= 0"))
 app = FastAPI(title="NTUE Radar")
 def init():
     metadata.create_all(engine)
+    with engine.begin() as conn:
+        if conn.execute(select(site_stats.c.id).where(site_stats.c.id == 1)).scalar_one_or_none() is None:
+            conn.execute(insert(site_stats).values(id=1, views=0))
 @app.on_event("startup")
 def startup():
     # The hosted schema is provisioned separately in Supabase SQL Editor.
@@ -185,6 +192,18 @@ def review_columns(conn):
 
 def has_recommendation(conn):
     return "recommendation" in review_columns(conn)
+
+@app.post("/api/visit")
+def visit(request: Request):
+    # Anonymous aggregate counter, independent of submission settings.
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "來源不符。")
+    with engine.begin() as conn:
+        count = conn.execute(site_stats.update().where(site_stats.c.id == 1)
+                             .values(views=site_stats.c.views + 1)
+                             .returning(site_stats.c.views)).scalar_one()
+    return {"views": count}
 
 @app.get("/api/state")
 def state():
