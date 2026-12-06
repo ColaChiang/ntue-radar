@@ -1,5 +1,7 @@
 # 國北選課沒地雷Plus+（NTUE+）
 
+**NTUE+** is an unofficial course review platform for students at National Taipei University of Education (NTUE). Inspired by [NCTU+](https://nctuplus.top/home), it helps students explore course reviews, share their experiences, and ask questions anonymously without signing in.
+
 大家好～歡迎來到國北選課沒地雷普辣斯！！
 
 這是一個由國立臺北教育大學學生自主開發與維護的非官方選課心得分享平台。希望讓大家在選課前有個參考，也讓學長姐留下的寶貴心得能夠繼續傳承。
