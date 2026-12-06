@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ntue-one-for-all.vercel.app/sitemap.xml
