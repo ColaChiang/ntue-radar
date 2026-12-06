@@ -264,3 +264,14 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 .answer-related{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}
 .answer-related .answer-course{margin:0;max-width:100%;overflow-wrap:anywhere}
 .answer-list.is-collapsed .answer-teaser .answer-related{display:none}
+
+/* A teacher card has one primary accessible link and independent course shortcuts. */
+.teacher-card{position:relative;transition:border-color .15s,box-shadow .15s}
+.teacher-card:hover,.teacher-card:focus-within{border-color:var(--accent);box-shadow:0 3px 12px #29213f0d}
+.teacher-card-open{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;background:none;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.teacher-card-open::after{content:"";position:absolute;inset:0;border-radius:inherit;cursor:pointer}
+.teacher-card-open svg{flex:none;color:var(--accent)}
+.teacher-card-open:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
+.teacher-card .teacher-links{position:relative;z-index:1;pointer-events:none}
+.teacher-card .teacher-links button{position:relative;pointer-events:auto}
+.teacher-notes-panel{margin-top:16px}
