@@ -300,9 +300,8 @@ register_question_edit_routes(app, engine, questions, QuestionEdit, write_guard)
 
 
 def developer_note_edits_enabled():
-    # Temporarily allow public edits of the developer note only.
-    # Set ENABLE_DEVELOPER_NOTE_EDITS=0 to close editing again.
-    return os.getenv("ENABLE_DEVELOPER_NOTE_EDITS", "1") == "1"
+    # Public editing is closed; do not allow environment overrides.
+    return False
 
 
 class DeveloperNoteEdit(BaseModel):

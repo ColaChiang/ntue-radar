@@ -1,6 +1,6 @@
 # 後端與部署
 
-> 正式上線版本已透過 `reply_edits_enabled()` 固定關閉公開編輯，不受 `ENABLE_REPLY_EDITS` 環境變數影響。下方各節的暫時編輯流程為歷史開發紀錄，非現行公開功能。匿名投稿仍由 `ENABLE_WRITES` 控制；新投稿時間由伺服器產生。開發者小記例外：目前獨立暫時開放編輯，任何訪客都能修改，且仍須啟用 `ENABLE_WRITES`。完成後將 Vercel Production 的 `ENABLE_DEVELOPER_NOTE_EDITS` 設為 `0` 並重新部署，即可同時隱藏編輯按鈕及拒絕 PUT 請求（HTTP 403）。不影響其他貼文或留言。
+> 正式上線版本已透過 `reply_edits_enabled()` 固定關閉公開編輯，不受 `ENABLE_REPLY_EDITS` 環境變數影響。下方各節的暫時編輯流程為歷史開發紀錄，非現行公開功能。匿名投稿仍由 `ENABLE_WRITES` 控制；新投稿時間由伺服器產生。開發者小記亦透過 `developer_note_edits_enabled()` 固定關閉，不受環境變數影響；隱藏編輯按鈕並拒絕 PUT 請求（HTTP 403），保留原有內容及圖片。
 
 ## 資料模型
 courses：課名與老師（組合唯一）。
