@@ -1,6 +1,5 @@
 """Local SQLite or hosted Supabase PostgreSQL. No seed data."""
 import os
-import hmac
 import re
 from pathlib import Path
 from uuid import uuid4
@@ -302,24 +301,19 @@ register_question_edit_routes(app, engine, questions, QuestionEdit, write_guard)
 class DeveloperNoteEdit(BaseModel):
     content: Annotated[str, Field(min_length=1, max_length=25000)]
     images: Annotated[dict[str, str], Field(max_length=10)]
-    password: Annotated[str, Field(min_length=1, max_length=256)]
 
 @app.get("/api/developer-note")
 def read_developer_note():
     with engine.connect() as conn:
         row = conn.execute(select(developer_note.c.content, developer_note.c.images).where(developer_note.c.id == 1)).mappings().first()
-    return dict(row) if row else {"content": None, "images": {}}
+    data = dict(row) if row else {"content": None, "images": {}}
+    return {**data, "edit_enabled": reply_edits_enabled() and writes_enabled()}
 
 @app.put("/api/developer-note")
 def update_developer_note(body: DeveloperNoteEdit, request: Request):
-    origin = request.headers.get("origin")
-    if origin and urlsplit(origin).netloc != request.headers.get("host"):
-        raise HTTPException(403, "來源不符。")
-    secret = os.getenv("DEVELOPER_NOTE_PASSWORD", "")
-    if not secret:
-        raise HTTPException(503, "尚未設定管理員密碼，請於 Vercel 設定 DEVELOPER_NOTE_PASSWORD。")
-    if not hmac.compare_digest(body.password.encode(), secret.encode()):
-        raise HTTPException(403, "管理員密碼錯誤。")
+    if not reply_edits_enabled():
+        raise HTTPException(403, "開發者小記編輯功能已關閉。")
+    write_guard(request)
     if not body.content.strip():
         raise HTTPException(422, "文章不得空白。")
     if sum(len(value) for value in body.images.values()) > 1500000:
@@ -334,7 +328,7 @@ def update_developer_note(body: DeveloperNoteEdit, request: Request):
         from sqlalchemy.dialects.sqlite import insert as upsert
     with engine.begin() as conn:
         conn.execute(upsert(developer_note).values(id=1, **values).on_conflict_do_update(index_elements=[developer_note.c.id], set_=values))
-    return {"content": values["content"], "images": values["images"]}
+    return {"content": values["content"], "images": values["images"], "edit_enabled": True}
 
 # Register after API routes so the frontend does not shadow the API.
 app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
