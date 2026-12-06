@@ -1,57 +1,41 @@
-# 國北選課沒地雷Plus+
+# 國北選課沒地雷Plus+（NTUE+）
 
-做個興趣，資料夠了再發布到google上
+大家好～歡迎來到國北選課沒地雷普辣斯！！
 
-## 匯入留言順序
+這是一個由國立臺北教育大學學生自主開發與維護的非官方選課心得分享平台。希望讓大家在選課前有個參考，也讓學長姐留下的寶貴心得能夠繼續傳承。
 
-資料庫 `reviews.reply_order` 為可選的正整數，用於依原討論串順序顯示匯入的留言；未指定時維持原本時間排序，指定順序的留言之後再顯示一般留言。原始發文時間不需要修改。獨立課程心得不設定此欄位。
+🌐 **網站連結：[國北選課沒地雷Plus+](https://ntue-one-for-all.vercel.app/)**
 
-現有 Supabase 資料庫如尚未新增此欄位，可於 SQL Editor 執行一次（已存在則略過）：
+## 關於這個專案
 
-```sql
-ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS reply_order integer
-    CONSTRAINT ck_reviews_reply_order
-    CHECK (reply_order IS NULL OR (reply_order>0 AND question_id IS NOT NULL));
-```
+網站的靈感來自隔壁棚的 [NCTU+](https://nctuplus.top/home)。由於原本 Facebook「[國北選課沒地雷](https://www.facebook.com/share/g/1DhyhmVy8C/)」的活躍度逐漸下降，許多珍貴的修課心得也沉沒在茫茫貼文之中，因此整理了部分歷史心得，希望大家以後選課時不用再進行大規模的考古工作。
 
-舊資料庫尚未更新時，API 仍可讀取既有資料並以時間排序；新建本機資料庫包含此欄位。
+我們站在巨人的肩膀上，才得以看得更遠；站在學長姐的肩膀上，才知道哪些課是大便。
 
-## 獨立教師心得
+## 主要功能
 
-分享心得時課名可留白；未指定課名時至少填寫一位教師。獨立教師心得使用 `course_id = NULL`、`question_id = NULL`、`teacher_names` 保存，與請益中的未指定課程教師心得一起顯示在教師索引。不會計成一門課程。獨立心得原有修課資訊、評分及參考網址仍保留。
+- 查詢課程心得、教師評價與通識課推薦
+- 參考課程的涼度、甜度、推薦程度及修課成績
+- 匿名分享心得、發表選課請益及留言，無須登入
 
-部署前，現有 Supabase 資料庫需要更新檢查條件（新資料庫已由模型包含相應條件）：
+早期歷史心得的部分評分由開發者依內文標註，日期及留言順序也可能有些誤差，請以原文為主，並自行斟酌參考。
 
-```sql
--- Permit independent teacher-only reviews. Existing review rows and privileges are preserved.
-BEGIN;
-ALTER TABLE public.reviews DROP CONSTRAINT IF EXISTS ck_reviews_course_or_question;
-ALTER TABLE public.reviews DROP CONSTRAINT IF EXISTS ck_reviews_teacher_only;
-ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_course_or_question
-  CHECK (course_id IS NOT NULL OR question_id IS NOT NULL OR teacher_names IS NOT NULL);
-ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_teacher_only
-  CHECK (CASE WHEN teacher_names IS NULL THEN true
-              WHEN jsonb_typeof(teacher_names) <> 'array' THEN false
-              ELSE course_id IS NULL AND jsonb_array_length(teacher_names) BETWEEN 1 AND 20 END);
-COMMIT;
-```
+## 意見回饋
 
-## 多組課程／教師心得
+有任何建議、感謝、抱怨、刪文或修改請求，歡迎填寫[匿名回饋表單](https://forms.gle/C527cmzyyWWf5Emx7)。
 
-每則心得仍只使用一筆 reviews 資料及同一個留言 ID。第一組課程／教師與評分沿用既有欄位，其他組存入 `additional_targets` JSON 陣列；每組各自有課程 ID 或教師姓名，以及選填的修課資訊。前端依組別收錄並呈現，請益中的留言只顯示一次。API 將檢查組數、教師、重複課程與評分，最多 20 組。舊有單組資料不需轉換。
+感謝歷屆願意分享心得的學長姐與原「國北選課沒地雷」的創辦者！
 
-既有 Supabase 資料庫部署前執行：
+希望大家踴躍分享心得，祝大家選課順利、學分修甜甜、準時畢業。
 
-```sql
-ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS additional_targets jsonb;
-ALTER TABLE public.reviews ADD CONSTRAINT ck_reviews_additional_targets CHECK (
-  CASE WHEN additional_targets IS NULL THEN true
-       WHEN jsonb_typeof(additional_targets) <> 'array' THEN false
-       ELSE (course_id IS NOT NULL OR teacher_names IS NOT NULL)
-            AND jsonb_array_length(additional_targets) BETWEEN 1 AND 19 END
-);
-```
+## 開發資訊
 
-## 開發者小記
+本專案採用 HTML、CSS、JavaScript、FastAPI、SQLAlchemy，並使用 Supabase PostgreSQL 與 Vercel。詳細說明請參考[後端與部署](docs/backend.md)及[資料維護與遷移](docs/data-maintenance.md)。
 
-執行 `migrations/005_developer_note.sql` 後，沿用既有 `ENABLE_REPLY_EDITS` 與 `ENABLE_WRITES` 開關。兩者皆啟用時，任何訪客可直接修改開發者小記、預覽及插入圖片，不需密碼。整理完成後，請將 Vercel 的 `ENABLE_REPLY_EDITS` 設為 `0` 並重新部署，即可關閉所有文章編輯（包含小記），同時保留匿名投稿設定。文章與上傳圖片儲存在資料庫，原始三張圖片則由網站自身提供。
+## License
+
+本專案自行撰寫且有權授權的程式碼採用 [MIT License](LICENSE)。第三方素材、校方標誌、歷史貼文、使用者投稿及其他非本專案所有的內容，不因本授權而取得使用或再散布的權利，仍應遵守各自的授權條件及原權利人的權利。
+
+---
+
+Made by a 115 級畢業生 · 興趣使然的專案
