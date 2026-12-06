@@ -378,3 +378,8 @@ a.back{display:inline-block;text-decoration:none;cursor:pointer}
 .breadcrumbs a:hover,.breadcrumbs a:focus-visible{text-decoration:underline}
 .breadcrumbs:not([hidden])+.page{padding-top:13px}
 @media(max-width:720px){.breadcrumbs{padding:13px 14px 0;font-size:14px}.breadcrumbs:not([hidden])+.page{padding-top:10px}}
+
+/* A visible homepage introduction, matching the search description. */
+.home-intro{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.home-intro strong{color:var(--ink);font-size:14px;font-weight:700}
+.home-intro p{margin:3px 0 0}
