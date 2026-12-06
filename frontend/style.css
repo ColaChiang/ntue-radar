@@ -323,3 +323,7 @@ header .btn.ask-btn:hover{background:#f9e4a0;border-color:#dfc77b}
 @media(max-width:760px){.developer-note{padding:20px 16px}.developer-note-body{font-size:17px}.developer-note .developer-note-greeting{font-size:24px}.developer-note-body h3{font-size:21px}}
 
 .developer-note .developer-note-greeting{margin:0 0 4px}.developer-note .developer-note-greeting:last-of-type{margin-bottom:20px}.note-editor-text{display:block;width:100%;min-height:280px;resize:vertical;font-family:inherit;font-size:17px;line-height:1.65}.note-upload{display:inline-block;cursor:pointer;margin:10px 0}.developer-note form>label:not(.note-upload){display:block;margin:10px 0 6px;font-weight:650}.note-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:15px}.developer-note #note-preview-body{margin-top:24px;border-top:1px solid var(--line);padding-top:20px}
+
+/* Footer visit count: compact eye icon and actual cumulative total. */
+#site-views:not([hidden]){display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#site-views svg{flex-shrink:0}
