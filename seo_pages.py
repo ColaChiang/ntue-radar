@@ -211,10 +211,13 @@ def note_body(data, root):
         return ''.join(f'<a href="{h(part)}" target="_blank" rel="noopener noreferrer">{h(part)}</a>' if i % 2 else h(part)
                        for i, part in enumerate(parts))
 
+    intro = '這裡是國立臺北教育大學非官方的選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！'
+    lines = [line for line in content.splitlines() if line.strip()]
+    if not any(line.strip() == intro for line in lines):
+        first_body = next((i for i, line in enumerate(lines) if not re.match(r'^##\s+', line)), len(lines))
+        lines.insert(first_body, intro)
     blocks = []
-    for line in content.splitlines():
-        if not line.strip():
-            continue
+    for line in lines:
         heading = re.match(r'^(#{2,3})\s+(.+)$', line)
         image = re.fullmatch(r'!\[([^\]]*)\]\(([^)]+)\)\s*', line)
         if heading:
