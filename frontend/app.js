@@ -1,6 +1,6 @@
 import {api} from './api.js?v=edit3';
 import {defaultDeveloperNote} from './developer-notes.js?v=3';
-import {renderNote, loadNote} from './developer-note-editor.js?v=5';
+import {renderNote, loadNote} from './developer-note-editor.js?v=6';
 import {createCourseAutocomplete,teacherDisplay} from './autocomplete.js?v=multi-target-1';
 'use strict';
 const $=id=>document.getElementById(id), root=$('main');
