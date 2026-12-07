@@ -161,7 +161,7 @@ class PublicPages:
             return HOME_TITLE, HOME_DESC, f'<div class="feed-wrap"><h1>{title}</h1><div data-nosnippet>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
         if kind == 'courses':
             cards = [f'<article class="card"><h3>{link("course", c["id"], c["name"])}</h3><p>{link("teacher", teacher_key(c.get("teacher")), teacher_label(teacher_key(c.get("teacher"))))}</p><p class="muted smalltext">{len(self.by_course[c["id"]])} 則心得</p></article>' for c in self.courses.values()]
-            return '國北教大課程心得｜' + NAME, COURSES_DESC, '<h1>課程心得</h1><p class="muted smalltext">' + h(COURSES_DESC) + '</p><div class="grid">' + ''.join(cards) + '</div>'
+            return '國北教大課程心得｜' + NAME, COURSES_DESC, '<h1>課程心得</h1><div class="grid">' + ''.join(cards) + '</div>'
         cards = [f'<section class="teacher-card"><h3>{link("teacher", name, teacher_label(name))}</h3><p class="muted smalltext">{len(self.teacher_courses.get(name, []))} 門課程</p></section>' for name in self.names]
         return '國北教大教師索引｜' + NAME, '搜尋國北教大教師與課程心得。', '<h1>教師索引</h1><div class="teacher-grid">' + ''.join(cards) + '</div>'
 
@@ -229,7 +229,7 @@ def note_body(data, root):
                 blocks.append(f'<p class="muted">圖片無法顯示：{h(image[1])}</p>')
         else:
             blocks.append(f'<p>{inline(line)}</p>')
-    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1></div><article class="panel developer-note"><div class="developer-note-body">' + ''.join(blocks) + '</div></article></div>'
+    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1></div><article class="panel developer-note"><div class="developer-note-body"><div class="muted smalltext" style="margin-bottom:12px;line-height:1.6"><div>' + h(COURSES_DESC) + '</div><div>#國北 #國北教大 #國北好課 #課程查詢 #國北通識課推薦 #國北通識課評價</div><div>以上內容增加觸及率</div></div>' + ''.join(blocks) + '</div></article></div>'
 
 
 def breadcrumb_items(pages, kind, ident=None):
