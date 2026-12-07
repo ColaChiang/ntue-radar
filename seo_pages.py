@@ -12,6 +12,7 @@ SITE = os.getenv('SEO_SITE_URL', 'https://ntue-one-for-all.vercel.app').rstrip('
 NAME = '國北選課沒地雷Plus+'
 HOME_TITLE = '國北選課沒地雷Plus｜國北教大修課心得與選課建議｜NTUE+'
 HOME_DESC = '大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！'
+COURSES_DESC = '想找國北好課、國北涼課？查詢國北推薦課程相關心得，參考教師評價、涼度與甜度。'
 NOTE_DESC = '認識 NTUE+（國北選課沒地雷Plus+），了解網站的誕生、匿名心得機制及開發理念。'
 LAUNCH = datetime(2026, 12, 4, 16, tzinfo=timezone.utc)
 LEGACY_SOURCE = re.compile(r'(?:facebook\.com|fb\.com|fb\.watch|fb\.me)', re.I)
@@ -160,7 +161,7 @@ class PublicPages:
             return HOME_TITLE, HOME_DESC, f'<div class="feed-wrap"><h1>{title}</h1><div data-nosnippet>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
         if kind == 'courses':
             cards = [f'<article class="card"><h3>{link("course", c["id"], c["name"])}</h3><p>{link("teacher", teacher_key(c.get("teacher")), teacher_label(teacher_key(c.get("teacher"))))}</p><p class="muted smalltext">{len(self.by_course[c["id"]])} 則心得</p></article>' for c in self.courses.values()]
-            return '國北教大課程心得｜' + NAME, '搜尋國北教大各門課程的修課心得與教師評價。', '<h1>課程心得</h1><div class="grid">' + ''.join(cards) + '</div>'
+            return '國北教大課程心得｜' + NAME, COURSES_DESC, '<h1>課程心得</h1><p class="muted smalltext">' + h(COURSES_DESC) + '</p><div class="grid">' + ''.join(cards) + '</div>'
         cards = [f'<section class="teacher-card"><h3>{link("teacher", name, teacher_label(name))}</h3><p class="muted smalltext">{len(self.teacher_courses.get(name, []))} 門課程</p></section>' for name in self.names]
         return '國北教大教師索引｜' + NAME, '搜尋國北教大教師與課程心得。', '<h1>教師索引</h1><div class="teacher-grid">' + ''.join(cards) + '</div>'
 
