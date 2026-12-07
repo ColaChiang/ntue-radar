@@ -6,8 +6,8 @@ function inline(s){
   return s.split(/(https?:\/\/[^\s<>"']+)/g).map((x,i)=>i%2?'<a href="'+escape(x)+'" target="_blank" rel="noopener noreferrer">'+escape(x)+'</a>':escape(x)).join('');
 }
 function article(content,images){
-  const intro="這裡是國立臺北教育大學非官方的選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！";
-  const lines=content.split(/\r?\n/).filter(s=>s.trim());
+  const intro="這裡是國立臺北教育大學非官方的選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！(此段官腔說明是為了增加Google觸及機會:))";
+  const lines=content.split(/\r?\n/).filter(s=>s.trim()).map(line=>line.trim()==="這裡是國立臺北教育大學非官方的選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！"?intro:line);
   if(!lines.some(line=>line.trim()===intro)){
     const firstBody=lines.findIndex(line=>!/^##\s+/.test(line));
     lines.splice(firstBody===-1?lines.length:firstBody,0,intro);
