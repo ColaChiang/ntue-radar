@@ -16,7 +16,7 @@ function article(content,images){
 }
 export function renderNote(root,fallback){
   const data=saved||{content:fallback,images:{}};
-  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1>'+(editEnabled?'<button type="button" class="btn small" id="developer-note-edit">編輯</button>':'')+'</div><article class="panel developer-note"><div class="developer-note-body"><div class="muted smalltext" style="margin-bottom:12px;line-height:1.6"><div>想找國北好課、國北涼課？查詢國北推薦課程相關心得，參考教師評價、涼度與甜度。</div><div>#國北 #國北教大 #國北好課 #課程查詢 #國北通識課推薦 #國北通識課評價</div><div>以上內容增加觸及率</div></div>'+article(data.content,data.images||{})+'</div></article></div>';
+  root.innerHTML='<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1>'+(editEnabled?'<button type="button" class="btn small" id="developer-note-edit">編輯</button>':'')+'</div><div class="muted smalltext" style="margin-bottom:12px;line-height:1.6"><div>想找國北好課、國北涼課？查詢國北推薦課程相關心得，參考教師評價、涼度與甜度。</div><div>#ntue #NTUE #NTUE+ #國北 #國北教大 #國北好課 #課程查詢 #國北涼課推薦 #國北老師評價 #國北課程評價 #國北通識課推薦 #國北通識課評價 #國北選課 #國北選課沒地雷 #國北選課沒地雷Plus</div><div>以上內容增加觸及率</div></div><article class="panel developer-note"><div class="developer-note-body">'+article(data.content,data.images||{})+'</div></article></div>';
   const editButton=root.querySelector('#developer-note-edit');if(editButton)editButton.onclick=()=>editNote(root,fallback);
 }
 export async function loadNote(root,fallback){
