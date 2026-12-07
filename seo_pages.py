@@ -229,7 +229,7 @@ def note_body(data, root):
                 blocks.append(f'<p class="muted">圖片無法顯示：{h(image[1])}</p>')
         else:
             blocks.append(f'<p>{inline(line)}</p>')
-    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1></div><article class="panel developer-note"><div class="developer-note-body"><div class="muted smalltext" style="margin-bottom:12px;line-height:1.6"><div>' + h(COURSES_DESC) + '</div><div>#國北 #國北教大 #國北好課 #課程查詢 #國北通識課推薦 #國北通識課評價</div><div>以上內容增加觸及率</div></div>' + ''.join(blocks) + '</div></article></div>'
+    return '<div class="reading-wrap developer-notes"><div class="heading"><h1>關於NTUE+</h1></div><div class="muted smalltext" style="margin-bottom:12px;line-height:1.6"><div>' + h(COURSES_DESC) + '</div><div>#ntue #NTUE #NTUE+ #國北 #國北教大 #國北好課 #課程查詢 #國北涼課推薦 #國北老師評價 #國北課程評價 #國北通識課推薦 #國北通識課評價 #國北選課 #國北選課沒地雷 #國北選課沒地雷Plus</div><div>以上內容增加觸及率</div></div><article class="panel developer-note"><div class="developer-note-body">' + ''.join(blocks) + '</div></article></div>'
 
 
 def breadcrumb_items(pages, kind, ident=None):
