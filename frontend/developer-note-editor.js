@@ -6,7 +6,13 @@ function inline(s){
   return s.split(/(https?:\/\/[^\s<>"']+)/g).map((x,i)=>i%2?'<a href="'+escape(x)+'" target="_blank" rel="noopener noreferrer">'+escape(x)+'</a>':escape(x)).join('');
 }
 function article(content,images){
-  return content.split(/\r?\n/).filter(s=>s.trim()).map(line=>{
+  const intro="這裡是國立臺北教育大學非官方的選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！";
+  const lines=content.split(/\r?\n/).filter(s=>s.trim());
+  if(!lines.some(line=>line.trim()===intro)){
+    const firstBody=lines.findIndex(line=>!/^##\s+/.test(line));
+    lines.splice(firstBody===-1?lines.length:firstBody,0,intro);
+  }
+  return lines.map(line=>{
     const h=line.match(/^(#{2,3})\s+(.+)$/);
     if(h)return '<h'+h[1].length+(h[1].length===2?' class="developer-note-greeting"':'')+'>'+inline(h[2])+'</h'+h[1].length+'>';
     const m=line.match(/^!\[([^\]]*)\]\(([^)]+)\)\s*$/);
