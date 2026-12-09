@@ -40,15 +40,15 @@ function breadcrumbItems(){
   const courseLabel=c=>c.name+(teacherKey(c.teacher)&&teacherKey(c.teacher)!=='未提供教師'?'｜'+teacherDisplay(c.teacher):'');
   if(nav==='question'){const q=questionById(current);if(!q)return [];items.push([nav,current,q.title]);}
   else if(nav==='course'){const c=courseById(current);if(!c)return [];items.push(['courses',null,'課程心得'],[nav,current,courseLabel(c)]);}
-  else if(nav==='teacher')items.push(['teachers',null,'教師索引'],[nav,current,teacherDisplay(current)]);
+  else if(nav==='teacher')items.push(['teachers',null,'教師評價'],[nav,current,teacherDisplay(current)]);
   else if(nav==='review'){
     const r=reviewById(current);if(!r)return [];
     const t=reviewTargets(r).find(t=>courseById(t.course_id)||targetNames(t).length),c=courseById(t?.course_id),name=targetNames(t).sort()[0];
     if(c)items.push(['courses',null,'課程心得'],['course',c.id,courseLabel(c)]);
-    else if(name)items.push(['teachers',null,'教師索引'],['teacher',name,teacherDisplay(name)]);
+    else if(name)items.push(['teachers',null,'教師評價'],['teacher',name,teacherDisplay(name)]);
     else items.push(['courses',null,'課程心得']);
     items.push([nav,current,'單篇心得']);
-  }else{const label=({'courses':'課程心得','teachers':'教師索引','developer-notes':'關於NTUE+'})[nav];if(!label)return [];items.push([nav,null,label]);}
+  }else{const label=({'courses':'課程心得','teachers':'教師評價','developer-notes':'關於NTUE+'})[nav];if(!label)return [];items.push([nav,null,label]);}
   return items;
 }
 function renderBreadcrumbs(){
@@ -112,7 +112,7 @@ function updateRouteMetadata(){
   const clean=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,155);
   let title=homeTitle,description=null;
   if(nav==='courses'){title='國北教大課程心得｜'+suffix;description='想找國北好課、國北涼課？查詢國北推薦課程相關心得，參考教師評價、涼度與甜度。';}
-  else if(nav==='teachers'){title='國北教大教師索引｜'+suffix;description='搜尋國北教大教師與課程心得。';}
+  else if(nav==='teachers'){title='國北教大教師評價｜'+suffix;description='搜尋國北教大教師與課程心得。';}
   else if(nav==='developer-notes'){title='關於NTUE+｜'+suffix;description='認識 NTUE+（國北選課沒地雷Plus+），了解網站的誕生、匿名心得機制及開發理念。';}
   else if(nav==='question'){const q=questionById(current);if(q){title=q.title+'｜'+suffix;description=clean(q.content||q.title)}}
   else if(nav==='course'){const c=courseById(current);if(c){title=courseText(c)+'｜國北教大修課心得｜'+suffix;description=clean(reviewsFor(c.id).find(r=>r.content)?.content||courseText(c)+'的修課心得')}}
@@ -133,10 +133,10 @@ function updateRouteMetadata(){
 function teacherReturnButton(fallback){
   const dest=teacherBack?.view;
   if(dest&&['teacher','teachers','courses','course','review'].includes(dest.nav)){
-    const label=dest.nav==='teacher'?'‹ 返回 '+teacherDisplay(dest.current):({'teachers':'‹ 返回教師索引','courses':'‹ 返回課程列表','course':'‹ 返回課程心得','review':'‹ 返回心得'})[dest.nav];
+    const label=dest.nav==='teacher'?'‹ 返回 '+teacherDisplay(dest.current):({'teachers':'‹ 返回教師評價','courses':'‹ 返回課程列表','course':'‹ 返回課程心得','review':'‹ 返回心得'})[dest.nav];
     return navigationLink(dest.nav,dest.current,label,'back','teacher-back');
   }
-  return navigationLink(fallback,null,fallback==='teachers'?'‹ 返回教師索引':'‹ 返回課程列表','back');
+  return navigationLink(fallback,null,fallback==='teachers'?'‹ 返回教師評價':'‹ 返回課程列表','back');
 }
 function returnToTeacher(){
   const back=teacherBack,dest=back?.view;
@@ -177,7 +177,7 @@ function renderTeacher(){
   root.innerHTML=`<div class="reading-wrap">${teacherReturnButton('teachers')}<div class="detail-head"><div class="heading"><div><h1>${esc(teacherDisplay(t))}</h1><div class="meta">${cs.length} 門課程 · ${count} 則課程心得 · ${notes.length} 則教師心得</div></div>${t!=='未提供教師'?`<button class="btn primary" data-act="post-teacher" data-id="${esc(t)}">＋ 分享心得</button>`:''}</div></div><section class="panel teacher-course-panel"><div class="panel-heading"><h2>課程心得</h2><span class="muted smalltext">${cs.length} 門課程</span></div>${cs.length?`<div class="teacher-links">${cs.map(c=>`<a href="${esc(routePath('course',c.id))}" data-act="course" data-id="${esc(c.id)}"><span>${esc(c.name)}</span><span>${reviewsFor(c.id).length} 則 ›</span></a>`).join('')}</div>`:'<p class="muted">目前尚無指定課程的心得。</p>'}</section><section class="panel review-list teacher-notes-panel"><div class="panel-heading"><h2>教師心得（未指定課程）</h2><span class="muted smalltext">${notes.length} 則</span></div>${notes.length?notes.map(reviewCard).join(''):'<p class="muted">目前沒有未指定課程的教師心得。</p>'}</section></div>`;
 }
 function listing(){let rs=listMatches();if(sort==='count')rs.sort((a,b)=>reviewsFor(b.id).length-reviewsFor(a.id).length||a.name.localeCompare(b.name,'zh-Hant'));else if(sort==='recent')rs.sort((a,b)=>(ordered(reviewsFor(b.id))[0]?.created_at||'').localeCompare(ordered(reviewsFor(a.id))[0]?.created_at||''));else rs.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));if(nav==='teachers')return teacherListing(rs);const out=rs.length?'<div class="grid">'+rs.map(card).join('')+'</div>':query?'<div class="empty">沒有符合的課程</div>':'<div class="empty"><h3>目前尚無課程心得</h3><p>歡迎分享第一篇修課心得。</p><button class="btn primary" data-act="post">分享心得</button></div>';return `<p class="results">找到 ${rs.length} 個課程</p>${out}`}
-function renderList(){root.innerHTML=`<div class="heading"><h1>${nav==='teachers'?'教師索引':'課程心得'}</h1>${searchBox('搜尋課程、教師或心得內容')}</div>${stats()}<div class="toolbar"><div class="seg"><a class="${nav==='courses'?'active':''}" href="/courses" data-act="nav" data-id="courses">依課程</a><a class="${nav==='teachers'?'active':''}" href="/teachers" data-act="nav" data-id="teachers">依教師</a></div><div class="filters"><select id="sort" aria-label="排序"><option value="count" ${sort==='count'?'selected':''}>心得最多</option><option value="name" ${sort==='name'?'selected':''}>${nav==='teachers'?'教師姓名排序':'課名排序'}</option><option value="recent" ${sort==='recent'?'selected':''}>最新心得</option></select></div></div><div id="list">${listing()}</div>`}
+function renderList(){root.innerHTML=`<div class="heading"><h1>${nav==='teachers'?'教師評價':'課程心得'}</h1>${searchBox('搜尋課程、教師或心得內容')}</div>${stats()}<div class="toolbar"><div class="seg"><a class="${nav==='courses'?'active':''}" href="/courses" data-act="nav" data-id="courses">依課程</a><a class="${nav==='teachers'?'active':''}" href="/teachers" data-act="nav" data-id="teachers">依教師</a></div><div class="filters"><select id="sort" aria-label="排序"><option value="count" ${sort==='count'?'selected':''}>心得最多</option><option value="name" ${sort==='name'?'selected':''}>${nav==='teachers'?'教師姓名排序':'課名排序'}</option><option value="recent" ${sort==='recent'?'selected':''}>最新心得</option></select></div></div><div id="list">${listing()}</div>`}
 function metrics(r,tag="div"){const parts=[];for(const [key,label] of [['recommendation','推薦程度'],['cool','涼度'],['sweet','甜度']]){const value=r[key];if(!Number.isInteger(value)||value<1||value>5)continue;const primary=key==='recommendation';parts.push(`<span class="metric${primary?' recommendation-metric':''}"><b>${label}</b><span class="${primary?'moons':'stars'}" aria-label="${value} / 5">${primary?'🌕'.repeat(value)+'🌑'.repeat(5-value):'★'.repeat(value)+`<span class="star-empty">${'☆'.repeat(5-value)}</span>`}</span></span>`)}if(r.grade)parts.push(`<span class="metric"><b>修課成績</b>${esc(r.grade)}</span>`);return parts.length?`<${tag} class="metrics">${parts.join('')}</${tag}>`:''}
 function reviewMeta(r,tag="div"){return `<${tag} class="review-meta"><span>${esc(reviewDate(r))}</span><span class="pill">${r.question_id?'請益回覆':r.course_id?'修課心得':'教師心得'}</span></${tag}>`}
 function reviewSources(r){const url=safeurl(r.source_url);return url||r.question_id?`<div class="source">${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">參考資料 ↗</a>`:''}${r.question_id?`<a class="textlink" href="${esc(routePath('question',r.question_id))}" data-act="question" data-id="${esc(r.question_id)}">查看原始請益</a>`:''}</div>`:''}

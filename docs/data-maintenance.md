@@ -18,7 +18,7 @@ ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS reply_order integer
 
 ## 獨立教師心得
 
-分享心得時課名可留白；未指定課名時至少填寫一位教師。獨立教師心得使用 `course_id = NULL`、`question_id = NULL`、`teacher_names` 保存，與請益中的未指定課程教師心得一起顯示在教師索引。不會計成一門課程。獨立心得原有修課資訊、評分及參考網址仍保留。
+分享心得時課名可留白；未指定課名時至少填寫一位教師。獨立教師心得使用 `course_id = NULL`、`question_id = NULL`、`teacher_names` 保存，與請益中的未指定課程教師心得一起顯示在教師評價頁面。不會計成一門課程。獨立心得原有修課資訊、評分及參考網址仍保留。
 
 部署前，現有 Supabase 資料庫需要更新檢查條件（新資料庫已由模型包含相應條件）：
 

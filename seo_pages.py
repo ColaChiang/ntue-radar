@@ -162,7 +162,7 @@ class PublicPages:
             cards = [f'<article class="card"><h3>{link("course", c["id"], c["name"])}</h3><p>{link("teacher", teacher_key(c.get("teacher")), teacher_label(teacher_key(c.get("teacher"))))}</p><p class="muted smalltext">{len(self.by_course[c["id"]])} 則心得</p></article>' for c in self.courses.values()]
             return '國北教大課程心得｜' + NAME, COURSES_DESC, '<h1>課程心得</h1><div class="grid">' + ''.join(cards) + '</div>'
         cards = [f'<section class="teacher-card"><h3>{link("teacher", name, teacher_label(name))}</h3><p class="muted smalltext">{len(self.teacher_courses.get(name, []))} 門課程</p></section>' for name in self.names]
-        return '國北教大教師索引｜' + NAME, '搜尋國北教大教師與課程心得。', '<h1>教師索引</h1><div class="teacher-grid">' + ''.join(cards) + '</div>'
+        return '國北教大教師評價｜' + NAME, '搜尋國北教大教師與課程心得。', '<h1>教師評價</h1><div class="teacher-grid">' + ''.join(cards) + '</div>'
 
     def detail(self, kind, ident):
         if kind == 'question' and ident in self.questions:
@@ -243,7 +243,7 @@ def breadcrumb_items(pages, kind, ident=None):
     elif kind == 'course':
         items.extend([('courses', None, '課程心得'), (kind, ident, pages.course_label(pages.courses[ident]))])
     elif kind == 'teacher':
-        items.extend([('teachers', None, '教師索引'), (kind, ident, teacher_label(ident))])
+        items.extend([('teachers', None, '教師評價'), (kind, ident, teacher_label(ident))])
     elif kind == 'review':
         r = pages.reviews[ident]
         course = None
@@ -257,12 +257,12 @@ def breadcrumb_items(pages, kind, ident=None):
         if course:
             items.extend([('courses', None, '課程心得'), ('course', course['id'], pages.course_label(course))])
         elif name:
-            items.extend([('teachers', None, '教師索引'), ('teacher', name, teacher_label(name))])
+            items.extend([('teachers', None, '教師評價'), ('teacher', name, teacher_label(name))])
         else:
             items.append(('courses', None, '課程心得'))
         items.append((kind, ident, '單篇心得'))
     else:
-        items.append((kind, None, {'courses': '課程心得', 'teachers': '教師索引', 'developer-notes': '關於NTUE+'}[kind]))
+        items.append((kind, None, {'courses': '課程心得', 'teachers': '教師評價', 'developer-notes': '關於NTUE+'}[kind]))
     return items
 
 
