@@ -10,7 +10,7 @@
 
 ## 關於這個專案
 
-網站的靈感來自交大的 [NCTU+](https://nctuplus.top/home)。由於原本Facebook「[國北選課沒地雷](https://www.facebook.com/share/g/1DhyhmVy8C/)」的活躍度逐漸下降，許多珍貴的修課心得也沉沒在茫茫貼文之中，因此整理了部分歷史心得，希望大家以後選課時不用再進行大規模的考古工作。
+網站的靈感來自交大的 [NCTU+](https://nctuplus.top/home)。由於原本Facebook「[國北選課沒地雷](https://www.facebook.com/share/g/1DhyhmVy8C/)」的活躍度逐漸下降，許多珍貴的修課心得也沉沒在茫茫文海之中，因此整理了部分歷史心得，希望大家以後選課時不用再進行大規模的考古工作。
 
 我們站在巨人的肩膀上，才得以看得更遠；站在學長姐的肩膀上，才知道哪些課是大便。
 
