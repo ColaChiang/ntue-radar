@@ -11,7 +11,6 @@ from sqlalchemy.exc import SQLAlchemyError
 SITE = os.getenv('SEO_SITE_URL', 'https://ntue-one-for-all.vercel.app').rstrip('/')
 NAME = '國北選課沒地雷Plus+'
 HOME_TITLE = '國北選課沒地雷Plus｜國北教大修課心得與選課建議｜NTUE+'
-HOME_DESC = '大家好~這裡是國立臺北教育大學（國北教大、NTUE）的非官方選課心得分享平台。歡迎大家來查課程心得、教師評價、通識課推薦、涼度、甜度與推薦程度，希望大家可以踴躍分享心得，祝福大家學業順利！'
 COURSES_DESC = '想找國北好課、國北涼課？查詢國北推薦課程相關心得，參考教師評價、涼度與甜度。'
 NOTE_DESC = '認識 NTUE+（國北選課沒地雷Plus+），了解網站的誕生、匿名心得機制及開發理念。'
 LAUNCH = datetime(2026, 12, 4, 16, tzinfo=timezone.utc)
@@ -157,8 +156,8 @@ class PublicPages:
             cards = []
             for q in self.questions.values():
                 snippet = text(q.get('content'), 180)
-                cards.append(f'<article class="feed-row"><h3>{link("question", q["id"], q["title"])}</h3><p class="feed-snippet" data-nosnippet>{h(snippet)}</p><span class="muted smalltext">{len(self.by_question[q["id"]])} 則留言</span></article>')
-            return HOME_TITLE, HOME_DESC, f'<div class="feed-wrap"><h1>{title}</h1><div data-nosnippet>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
+                cards.append(f'<article class="feed-row"><h3>{link("question", q["id"], q["title"])}</h3><p class="feed-snippet">{h(snippet)}</p><span class="muted smalltext">{len(self.by_question[q["id"]])} 則留言</span></article>')
+            return HOME_TITLE, None, f'<div class="feed-wrap"><h1>{title}</h1><div>{"".join(cards) or "目前尚無請益貼文"}</div></div>'
         if kind == 'courses':
             cards = [f'<article class="card"><h3>{link("course", c["id"], c["name"])}</h3><p>{link("teacher", teacher_key(c.get("teacher")), teacher_label(teacher_key(c.get("teacher"))))}</p><p class="muted smalltext">{len(self.by_course[c["id"]])} 則心得</p></article>' for c in self.courses.values()]
             return '國北教大課程心得｜' + NAME, COURSES_DESC, '<h1>課程心得</h1><div class="grid">' + ''.join(cards) + '</div>'
@@ -290,9 +289,15 @@ def breadcrumb_schema(items):
 def build_html(template, path, title, description, body, data=None, structured=None, crumbs=None):
     canonical = SITE + path
     template = re.sub(r'<title>.*?</title>', lambda _: '<title>' + h(title) + '</title>', template, count=1, flags=re.S)
-    replacements = {'description': description, 'og:title': title, 'og:description': description, 'og:url': canonical, 'twitter:title': title, 'twitter:description': description}
+    replacements = {'og:title': title, 'og:url': canonical, 'twitter:title': title}
     for name, value in replacements.items():
         template = re.sub(r'(<meta (?:name|property)="' + re.escape(name) + r'" content=")[^"]*(">)', lambda m: m[1] + h(value) + m[2], template, count=1)
+    # The homepage intentionally has no fixed description; other routes retain theirs.
+    if description:
+        tags = (f'<meta name="description" content="{h(description)}">\n'
+                f'<meta property="og:description" content="{h(description)}">\n'
+                f'<meta name="twitter:description" content="{h(description)}">\n')
+        template = template.replace('</head>', tags + '</head>', 1)
     template = re.sub(r'(<link rel="canonical" href=")[^"]*(">)', lambda m: m[1] + h(canonical) + m[2], template, count=1)
     template = re.sub(r'(<main\b[^>]*>).*?(</main>)', lambda m: m[1] + body + m[2], template, count=1, flags=re.S)
     template = re.sub(r'<nav\b[^>]*id="breadcrumbs"[^>]*>.*?</nav>', lambda _: breadcrumb_html(crumbs or []), template, count=1, flags=re.S)
@@ -333,7 +338,9 @@ def register_seo_routes(app, root, public_state, read_note):
             headers['X-Robots-Tag'] = 'noindex, follow'
         # The platform does not record author names. Use truthful WebPage metadata
         # rather than publishing ineligible author-required forum rich-result markup.
-        structured = {'@context': 'https://schema.org', '@type': 'WebPage', 'name': title, 'description': description, 'url': SITE + path, 'inLanguage': 'zh-Hant'} if allowed else None
+        structured = {'@context': 'https://schema.org', '@type': 'WebPage', 'name': title, 'url': SITE + path, 'inLanguage': 'zh-Hant'} if allowed else None
+        if structured is not None and description:
+            structured['description'] = description
         return HTMLResponse(build_html(template, path, title, description, body, pages.data, structured, breadcrumb_items(pages, kind, ident)), headers=headers)
 
     @app.middleware('http')
